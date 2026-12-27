@@ -1,0 +1,40 @@
+{
+  "id": "./",
+  "name": "장기 · 마지막 수 표시",
+  "short_name": "장기",
+  "description": "정통 원목 장기판에서 AI와 대국하는 장기 앱. 방금 둔 수를 황금 화살표로 표시하고, 18급부터 1급까지 AI 급수 조절과 기보·점수·무르기를 지원합니다.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#18110B",
+  "theme_color": "#2D1F14",
+  "categories": ["games", "board"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,1792 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>장기 · 마지막 수 표시</title>
+<!-- 웹앱(PWA) 어댑터: GitHub Pages 독립 배포용 메타 (앱 로직·디자인은 원본 그대로) -->
+<meta name="description" content="정통 원목 장기판에서 AI와 대국하는 장기 앱. 방금 둔 수를 황금 화살표로 표시하고, 18급부터 1급까지 AI 급수 조절과 기보·점수·무르기를 지원합니다."/>
+<meta name="color-scheme" content="dark"/>
+<meta name="theme-color" content="#2D1F14"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="장기"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"/>
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="장기 · 마지막 수 표시"/>
+<meta property="og:title" content="장기 · 마지막 수 표시"/>
+<meta property="og:description" content="정통 원목 장기판에서 AI와 대국하는 장기 앱. 방금 둔 수를 황금 화살표로 표시하고, 18급부터 1급까지 AI 급수 조절과 기보·점수·무르기를 지원합니다."/>
+<meta property="og:url" content="https://moonsunone72-hash.github.io/janggi-lastmove/"/>
+<meta property="og:locale" content="ko_KR"/>
+<meta property="og:image" content="https://moonsunone72-hash.github.io/janggi-lastmove/og-image.png"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<style>
+/* 웹앱(PWA) 어댑터: 미니앱 런타임이 제공하던 Pretendard·Hahmlet 글꼴을 저장소 내 서브셋(woff2)으로 자체 제공 */
+@font-face{ font-family:'Pretendard'; font-style:normal; font-weight:45 920; font-display:swap; src:url('fonts/pretendard-subset.woff2') format('woff2'); }
+@font-face{ font-family:'Hahmlet'; font-style:normal; font-weight:100 900; font-display:swap; src:url('fonts/hahmlet-subset.woff2') format('woff2'); }
+/* Hahmlet은 한글 전용이라 기물 한자(仕兵包卒士楚漢象車馬)만 Noto Serif KR 서브셋으로 채운다 — 원본 글꼴 체인 그대로 동작 */
+@font-face{ font-family:'Hahmlet'; font-style:normal; font-weight:100 900; font-display:swap; src:url('fonts/hanja-subset.woff2') format('woff2'); unicode-range: U+4ED5, U+5175, U+5305, U+5352, U+58EB, U+695A, U+6F22, U+8C61, U+8ECA, U+99AC; }
+/*
+  정통 원목·상아말 리디자인 (참고 이미지 기준)
+  - 배경: 따뜻한 다크 월넛/에스프레소 그라디언트의 '대국실' — 라이트/다크 모드와 무관하게 늘 같은 테마
+  - 판: 세로 나뭇결 비자나무(꿀색 황금빛 원목) + 진한 갈색 이중 외곽선(굵은 바깥선 + 얇은 안쪽 선)
+  - 말: 아이보리 팔각 나무말 — 3D 옆면/베벨, 진영 색 이중 팔각 음각선, 초=송록 · 한=진홍 한자
+  - 크기 위계: 궁(楚/漢) > 車·包·馬·象 > 士·卒/兵
+  - 마지막 수: 앰버 점선 고리(출발) · 황금 발광 링(도착) · 외곽선 있는 금빛 곡선 화살표
+*/
+:root{
+  --cs: 40px;
+  --bg-1:#2D1F14;
+  --ink:#F3E6CE; --ink-2:#D8C3A1; --sub:#B9A283;
+  --gold:#D6A54B; --gold-hi:#F2C15A; --amber:#E0A040; --warn:#FFB25E;
+  --line:#3B2514;
+  --card-hi:rgba(44,30,18,.88); --card-lo:rgba(24,16,10,.88);
+  --card-line:rgba(214,165,75,.24);
+  --cho:#0F5A3F; --cho-hi:#1B7657;
+  --han:#A81E24; --han-hi:#C22D33;
+  --cho-t:#74D2A8; --han-t:#F28C82;
+}
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body{ margin:0; padding:0; background:#18110B; }
+body{
+  font-family:'Pretendard', sans-serif; color:var(--ink);
+  min-height:100vh; min-height:100dvh;
+  display:flex; flex-direction:column; align-items:center; overflow-x:hidden;
+  background:
+    radial-gradient(130% 62% at 50% -10%, rgba(255,206,132,.24), rgba(255,206,132,0) 60%),
+    radial-gradient(90% 50% at 50% 108%, rgba(0,0,0,.55), rgba(0,0,0,0) 70%),
+    repeating-linear-gradient(90deg, rgba(255,230,180,.015) 0 1px, rgba(0,0,0,0) 1px 4px),
+    linear-gradient(180deg, var(--bg-1) 0%, #241810 46%, #18110B 100%);
+  padding-bottom:calc(6px + env(safe-area-inset-bottom));
+  padding-top:env(safe-area-inset-top, 0px); /* 웹앱(PWA) 어댑터: iOS 홈 화면 설치본 상태표시줄 여백 (브라우저에서는 0) */
+}
+#app{ width:100%; max-width:600px; display:flex; flex-direction:column; align-items:center; gap:8px; padding:10px 6px 0; }
+
+/*--- 상단 헤더 ---*/
+#topbar{ width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px; }
+#title{
+  margin:0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-family:'Hahmlet', serif; font-weight:700; font-size:17px; letter-spacing:.01em;
+  color:#F6E6C4; text-shadow:0 1px 0 rgba(0,0,0,.5);
+}
+#topBtns{ display:flex; gap:6px; flex:0 0 auto; }
+.hbtn{
+  font-family:'Pretendard', sans-serif; font-weight:700; font-size:13px; line-height:1;
+  height:44px; min-height:44px; padding:0 12px; border-radius:12px;
+  border:1px solid rgba(214,165,75,.34); color:#F0DFC0; white-space:nowrap; cursor:pointer;
+  background:linear-gradient(180deg, rgba(60,42,25,.92), rgba(34,23,14,.92));
+  box-shadow:0 2px 6px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,225,170,.09);
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+}
+.hbtn:active{ transform:translateY(1px); }
+.hbtn.gold{
+  background:linear-gradient(180deg,#E9BC63,#C99332); color:#2A1B08; border-color:#8A5F20;
+  box-shadow:inset 0 1px 0 rgba(255,240,200,.55), 0 2px 7px rgba(0,0,0,.45);
+}
+#bSound .spk-wrap{ position:relative; display:inline-flex; align-items:center; width:20px; height:16px; flex:0 0 auto; }
+#bSound .spk{ position:relative; width:15px; height:15px; display:inline-block; }
+#bSound .spk::before{ content:''; position:absolute; left:0; top:4px; width:5px; height:7px; border-radius:1px; background:currentColor; }
+#bSound .spk::after{ content:''; position:absolute; left:4px; top:1px; border-style:solid; border-width:6.5px 7px 6.5px 0; border-color:transparent currentColor transparent transparent; }
+#bSound .spk-w{ width:10px; height:12px; margin-left:-4px; border:1.8px solid currentColor; border-left-color:transparent; border-radius:50%; }
+#bSound .spk-x{ display:none; position:absolute; left:1px; top:7px; width:18px; height:2px; border-radius:2px; background:currentColor; transform:rotate(-45deg); }
+#bSound.off{ color:#8E7C63; border-color:rgba(214,165,75,.16); box-shadow:none; }
+#bSound.off .spk-w{ display:none; }
+#bSound.off .spk-x{ display:block; }
+@media (max-width:350px){ #title{ font-size:15px; } .hbtn{ padding:0 10px; } }
+
+/*--- 상태 바 ---*/
+#statusbar{
+  width:100%; display:flex; align-items:center; gap:8px; min-height:46px; padding:6px 11px 6px 8px;
+  background:linear-gradient(180deg, var(--card-hi), var(--card-lo));
+  border:1px solid var(--card-line); border-radius:14px;
+  box-shadow:inset 0 1px 0 rgba(255,225,170,.07), 0 3px 10px rgba(0,0,0,.4);
+}
+#turnIcon{ flex:0 0 auto; width:28px; height:30px; display:inline-flex; align-items:center; justify-content:center; }
+#turnIcon svg{ display:block; width:26px; height:auto; }
+#turnLabel{ flex:0 0 auto; font-family:'Hahmlet', serif; font-weight:700; font-size:16px; letter-spacing:.01em; color:#F6E7C9; white-space:nowrap; }
+#turnLabel .chk{ color:var(--warn); font-weight:800; }
+#turnLabel .tl-wait{ color:var(--ink-2); font-weight:600; }
+#banner{
+  display:none; flex:0 0 auto; white-space:nowrap;
+  font-family:'Hahmlet', serif; font-weight:800; font-size:12px; line-height:1.2; color:#2A1505;
+  background:linear-gradient(180deg,#FFD580,#E0A040); border-radius:20px; padding:4px 10px;
+  box-shadow:0 2px 8px rgba(0,0,0,.4);
+}
+#banner.show{ display:inline-block; animation:pop .25s ease; }
+#banner.big{ background:linear-gradient(180deg,#F2815D,#B32D1C); color:#FFF4E2; }
+#banner.quiet{ background:rgba(255,255,255,.08); color:#F2D9A8; box-shadow:none; border:1px solid rgba(214,165,75,.3); }
+@keyframes pop{ 0%{ transform:scale(.6); opacity:0 } 100%{ transform:scale(1); opacity:1 } }
+#record{ margin-left:0; flex:0 0 auto; font-size:13px; font-weight:600; color:var(--ink-2); white-space:nowrap; font-variant-numeric:tabular-nums; }
+#gradeBadge{ flex:0 0 auto; margin-left:auto; font-family:'Hahmlet', serif; font-weight:800; font-size:12px; line-height:1; padding:4px 8px; border-radius:9px; color:#2A1B08; white-space:nowrap; background:linear-gradient(180deg,#F8D98A,#D9A544); border:1px solid #8A5F20; box-shadow:inset 0 1px 0 rgba(255,246,214,.75), 0 1px 4px rgba(0,0,0,.45); }
+#winrate{ flex:0 0 auto; font-size:12px; font-weight:700; color:var(--ink-2); white-space:nowrap; font-variant-numeric:tabular-nums; }
+/* 좁은 폭(360~400px)에서도 상태 바가 [아이콘 · 대국 종료 · 외통! 배지 · 급수]를 말줄임·줄바꿈 없이 한 줄에 담도록 여백만 살짝 줄인다 */
+@media (max-width:400px){
+  #statusbar{ gap:5px; padding-left:6px; padding-right:8px; }
+  #turnLabel{ font-size:15px; }
+  #banner{ padding:4px 8px; }
+  #record{ font-size:12.5px; }
+  #winrate{ font-size:11.5px; }
+}
+
+/*--- 장기판 ---*/
+#boardWrap{ width:100%; display:flex; justify-content:center; }
+#board{
+  position:relative; touch-action:manipulation; cursor:pointer; border-radius:14px; user-select:none; -webkit-user-select:none;
+  background:
+    radial-gradient(120% 70% at 22% 0%, rgba(255,240,201,.36), rgba(255,240,201,0) 55%),
+    radial-gradient(95% 80% at 100% 100%, rgba(92,52,12,.22), rgba(92,52,12,0) 62%),
+    repeating-linear-gradient(90deg, rgba(120,72,20,0) 0%, rgba(120,72,20,.05) .35%, rgba(120,72,20,.11) .55%, rgba(120,72,20,.03) .9%, rgba(120,72,20,0) 1.4%, rgba(255,238,196,.08) 1.85%, rgba(255,238,196,0) 2.6%),
+    repeating-linear-gradient(90deg, rgba(110,66,18,0) 0%, rgba(110,66,18,.05) 1.3%, rgba(110,66,18,0) 2.4%, rgba(110,66,18,.04) 3.4%, rgba(110,66,18,0) 5%),
+    linear-gradient(180deg,#D9AE68 0%,#D0A25C 28%,#C99A55 52%,#D0A25C 76%,#BE8F4C 100%);
+  box-shadow:
+    0 12px 26px rgba(0,0,0,.55),
+    0 3px 5px rgba(0,0,0,.5),
+    inset 0 0 0 4px #2B1B0F,
+    inset 0 0 0 5px rgba(255,220,160,.22),
+    inset 0 2px 0 rgba(255,244,214,.30),
+    inset 0 -4px 8px rgba(70,36,8,.30);
+}
+#linesSvg{ position:absolute; left:0; top:0; border-radius:14px; display:block; max-width:100%; /* 웹앱(PWA) 어댑터: 스크립트가 판 크기를 잡기 전 기본 SVG(300px)가 화면 밖으로 삐져나가 모바일 레이아웃 폭이 넓어지는 것을 막는다 (fit() 이후에는 판 폭과 같아 변화 없음) */ }
+#hintSvg{ position:absolute; left:0; top:0; z-index:6; pointer-events:none; overflow:visible; max-width:100%; }
+#marks, #pieces{ position:absolute; left:0; top:0; }
+
+.piece{
+  position:absolute; z-index:3; pointer-events:none;
+  transform:translate(-50%,-44.6%); transform-origin:50% 44.6%;
+  filter:drop-shadow(0 3px 2px rgba(26,13,2,.5)) drop-shadow(0 1px 0 rgba(70,45,15,.4));
+  transition:transform .1s ease, filter .1s ease;
+}
+.piece svg{ display:block; width:100%; height:100%; overflow:visible; }
+.piece.sel{
+  transform:translate(-50%,-44.6%) scale(1.1) translateY(-3%); z-index:4;
+  filter:drop-shadow(0 0 5px rgba(246,198,96,.98)) drop-shadow(0 0 13px rgba(242,193,90,.6)) drop-shadow(0 5px 3px rgba(26,13,2,.55));
+}
+
+.mark{ position:absolute; transform:translate(-50%,-50%); z-index:2; border-radius:50%; pointer-events:none; }
+.mark.from{
+  border:calc(var(--cs)*0.06) dashed #6E3E0A; opacity:.95;
+  box-shadow:0 0 0 1px rgba(255,226,160,.28), inset 0 0 6px rgba(255,226,160,.28);
+}
+.mark.from::after{
+  content:''; position:absolute; left:50%; top:50%; width:24%; height:24%; border-radius:50%;
+  background:#6E3E0A; box-shadow:0 0 0 2px rgba(255,226,160,.4); transform:translate(-50%,-50%);
+}
+.mark.to{
+  border:calc(var(--cs)*0.085) solid #FFC24A;
+  box-shadow:0 0 0 1.5px rgba(70,40,8,.6), 0 0 15px 4px rgba(255,190,70,.72), inset 0 0 10px 2px rgba(255,205,110,.55);
+}
+.hint{
+  position:absolute; transform:translate(-50%,-50%); z-index:5; border-radius:50%; pointer-events:none;
+  width:calc(var(--cs)*0.30); height:calc(var(--cs)*0.30);
+  background:radial-gradient(circle at 40% 34%, #FFEBB8 0%, #F4BC4D 46%, rgba(176,108,20,.85) 74%, rgba(120,70,10,0) 100%);
+  box-shadow:0 1px 4px rgba(60,30,5,.55);
+}
+.hint.cap{
+  background:transparent; width:calc(var(--cs)*1.16); height:calc(var(--cs)*1.16);
+  border:calc(var(--cs)*0.06) solid #C2381F;
+  box-shadow:0 0 0 1px rgba(255,220,150,.6), 0 0 10px 1px rgba(242,170,60,.65), inset 0 0 6px rgba(242,170,60,.5);
+}
+
+/*--- 기보 스트립 ---*/
+#strip{ width:100%; }
+#lastText{
+  background:linear-gradient(180deg, rgba(44,30,18,.86), rgba(24,16,10,.86));
+  border:1px solid var(--card-line); border-radius:12px;
+  padding:8px 12px; font-size:13.5px; font-weight:600; text-align:center; min-height:38px; color:#F1E2C6;
+  display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,225,170,.06);
+}
+#lastText .lm-side{ font-family:'Hahmlet', serif; font-weight:800; padding:2px 8px; border-radius:8px; color:#FFF; font-size:12px; white-space:nowrap; }
+#lastText .lm-side.cho{ background:linear-gradient(180deg,var(--cho-hi),var(--cho)); }
+#lastText .lm-side.han{ background:linear-gradient(180deg,var(--han-hi),var(--han)); }
+#lastText .lm-cap{ color:#FFB25E; font-weight:700; font-size:12.5px; }
+#lastText .lm-pass{ color:var(--sub); }
+#chips{ display:flex; gap:6px; overflow-x:auto; padding:7px 2px 3px; -webkit-overflow-scrolling:touch; }
+#chips::-webkit-scrollbar{ display:none; }
+.chip{
+  flex:0 0 auto; background:rgba(40,27,16,.8); border:1px solid rgba(214,165,75,.22); border-radius:9px;
+  font-family:'Pretendard', sans-serif; font-size:12px; font-weight:600; padding:6px 10px; min-height:34px;
+  color:#EAD9BA; cursor:pointer; white-space:nowrap;
+}
+.chip.cur{ background:linear-gradient(180deg,#E9BC63,#C99332); color:#2A1B08; border-color:#8A5F20; font-weight:800; }
+.chip.latest{ color:var(--sub); }
+
+/*--- 하단 컨트롤 ---*/
+/* 6개 버튼 3×2 + 기권(2칸 폭) = 4×2 한 판 — 360px 폭에서도 줄바꿈·잘림 없이 두 줄로 정렬된다 */
+#toolbar{ width:100%; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding:2px 0 6px; }
+#toolbar button{
+  font-family:'Pretendard', sans-serif; font-size:13.5px; font-weight:700; white-space:nowrap;
+  color:#F0E1C4; background:linear-gradient(180deg, rgba(58,40,24,.95), rgba(34,23,14,.95));
+  border:1px solid rgba(214,165,75,.26); border-radius:12px; height:44px; min-height:44px; padding:0 6px; cursor:pointer;
+  box-shadow:0 2px 5px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,225,170,.08);
+}
+#toolbar button:active{ transform:translateY(1px); }
+#toolbar button:disabled{ opacity:.35; }
+#toolbar button.on{
+  color:#FFDA8C; border-color:var(--gold);
+  background:linear-gradient(180deg, rgba(76,53,29,.96), rgba(42,28,16,.96));
+  box-shadow:0 0 0 1px rgba(214,165,75,.55), 0 0 10px rgba(214,165,75,.28), inset 0 1px 0 rgba(255,225,170,.12);
+}
+/* 기권 — 마지막 줄 오른쪽 두 칸. 진홍빛 테두리로 다른 조작과 구별한다 */
+#toolbar #bResign{ grid-column:span 2; color:#FFC9B8; border-color:rgba(194,45,51,.48); }
+
+/*--- 기권 확인 모달 ---*/
+#resignDlg{ position:fixed; inset:0; z-index:30; display:none; align-items:center; justify-content:center; padding:20px; }
+#resignDlg.open{ display:flex; }
+#resignDlg .veil{ position:absolute; inset:0; background:rgba(12,7,3,.68); }
+#resignDlg .dlg{
+  position:relative; width:100%; max-width:340px; color:var(--ink);
+  background:linear-gradient(180deg,#332314 0%, #241810 55%, #1B120B 100%);
+  border:1px solid rgba(214,165,75,.34); border-radius:18px;
+  padding:20px 18px 18px;
+  box-shadow:0 14px 40px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,225,170,.08);
+  animation:pop .18s ease;
+}
+#resignDlg h3{ margin:0 0 10px; font-family:'Hahmlet', serif; font-size:19px; color:#F7E7C8; text-align:center; }
+#resignDlg .rmsg{ margin:0; text-align:center; font-size:15px; font-weight:700; color:#F3E3C4; line-height:1.5; }
+#resignDlg .rsub{ margin:8px 0 0; text-align:center; font-size:12.5px; font-weight:600; color:#C9B392; line-height:1.5; }
+#resignDlg .rbtns{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:18px; }
+#resignDlg .rbtns button{ min-height:46px; border-radius:12px; font-family:'Pretendard', sans-serif; font-size:14.5px; font-weight:800; cursor:pointer; }
+#resignDlg #resignCancel{ color:#F0E1C4; background:linear-gradient(180deg, rgba(58,40,24,.95), rgba(34,23,14,.95)); border:1px solid rgba(214,165,75,.3); }
+#resignDlg #resignOk{ color:#FFFFFF; background:linear-gradient(180deg,#B23A26,#8E1E14); border:1px solid #6E160F; box-shadow:inset 0 1px 0 rgba(255,220,200,.25); }
+#resignDlg .rbtns button:active{ transform:translateY(1px); }
+
+/*--- 패널(기보·점수·새 대국) ---*/
+#panel{ position:fixed; inset:0; z-index:20; display:none; }
+#panel.open{ display:block; }
+#panel .veil{ position:absolute; inset:0; background:rgba(12,7,3,.62); }
+#panel .sheet{
+  position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+  width:100%; max-width:600px; max-height:80vh; overflow:auto; color:var(--ink);
+  background:linear-gradient(180deg,#332314 0%, #241810 55%, #1B120B 100%);
+  border:1px solid rgba(214,165,75,.26); border-bottom:none; border-radius:18px 18px 0 0;
+  padding:16px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow:0 -10px 32px rgba(0,0,0,.6);
+}
+#panel h3{ margin:2px 0 10px; font-family:'Hahmlet', serif; font-size:18px; color:#F7E7C8; }
+#panel .close{
+  position:sticky; top:0; float:right; background:linear-gradient(180deg,#E9BC63,#C99332); color:#2A1B08;
+  border:none; border-radius:10px; padding:8px 14px; font-family:'Pretendard', sans-serif; font-weight:800; font-size:13px;
+  cursor:pointer; min-height:40px;
+}
+.mvrow{ display:flex; gap:8px; align-items:center; padding:8px 6px; border-bottom:1px dashed rgba(214,165,75,.18); cursor:pointer; font-size:13.5px; color:#EFE0C5; }
+.mvrow.cur{ background:rgba(214,165,75,.16); border-radius:8px; }
+.mvrow .no{ color:var(--sub); width:38px; flex:0 0 auto; font-variant-numeric:tabular-nums; }
+.mv-side{ font-family:'Hahmlet', serif; font-weight:800; padding:1px 7px; border-radius:7px; color:#FFF; font-size:12px; flex:0 0 auto; }
+.mv-side.cho{ background:linear-gradient(180deg,var(--cho-hi),var(--cho)); }
+.mv-side.han{ background:linear-gradient(180deg,var(--han-hi),var(--han)); }
+.scoretab{ width:100%; border-collapse:collapse; font-size:14px; }
+.scoretab th,.scoretab td{ border:1px solid rgba(214,165,75,.26); padding:7px 9px; text-align:center; color:#F0E1C4; }
+.scoretab th{ font-family:'Hahmlet', serif; }
+.optgroup{ margin:12px 0; }
+.optgroup .lbl{ font-weight:700; font-size:14px; margin-bottom:7px; color:#F3E3C4; }
+.optrow{ display:flex; gap:7px; flex-wrap:wrap; }
+.opt{
+  flex:1 1 40%; min-height:46px; border:2px solid rgba(214,165,75,.3); border-radius:11px;
+  background:rgba(255,255,255,.03); color:#EFE0C5; font-family:'Pretendard', sans-serif; font-size:13.5px; font-weight:700;
+  cursor:pointer; padding:8px 6px; white-space:nowrap;
+}
+.opt.on{ border-color:var(--gold); background:rgba(214,165,75,.18); color:#FFE0A0; }
+#startBtn{
+  width:100%; margin-top:14px; min-height:50px; border:none; border-radius:13px;
+  background:linear-gradient(180deg,#E9BC63,#C99332); color:#2A1B08; font-family:'Pretendard', sans-serif;
+  font-size:16px; font-weight:800; cursor:pointer; box-shadow:inset 0 1px 0 rgba(255,240,200,.5);
+}
+.hintp{ color:#BDA888; font-size:12.5px; margin-top:8px; line-height:1.5; }
+
+/*--- 급수 배지 · 승률 · 토스트 · 급수 선택 ---*/
+#toast{ position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translate(-50%,10px);
+  max-width:92vw; width:max-content; padding:11px 16px; border-radius:14px; z-index:40; pointer-events:none; text-align:center;
+  font-family:'Hahmlet', serif; font-weight:800; font-size:15px; color:#2A1B08;
+  background:linear-gradient(180deg,#FFE08A,#E0A040); border:1px solid #8A5F20;
+  box-shadow:0 8px 22px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,244,208,.7);
+  opacity:0; visibility:hidden; transition:opacity .25s ease, transform .25s ease, visibility 0s linear .25s; }
+#toast.show{ opacity:1; visibility:visible; transform:translate(-50%,0); transition:opacity .25s ease, transform .25s ease; }
+.gradebox{ display:flex; align-items:center; gap:8px; margin-top:2px; }
+.gstep{ flex:0 0 auto; min-width:86px; min-height:46px; border-radius:11px; border:2px solid rgba(214,165,75,.34);
+  background:rgba(255,255,255,.03); color:#EFE0C5; font-family:'Pretendard', sans-serif; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.gstep:disabled{ opacity:.35; }
+.gnow{ flex:1 1 auto; min-width:0; text-align:center; }
+.gnow b{ display:block; font-family:'Hahmlet', serif; font-size:22px; color:#FFE0A0; line-height:1.15; }
+.gnow span{ display:block; margin-top:3px; font-size:12px; color:#BDA888; line-height:1.35; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <h1 id="title">장기 · 마지막 수 표시</h1>
+    <div id="topBtns">
+      <button id="bSound" class="hbtn" type="button" aria-pressed="true" aria-label="소리 켜짐" title="소리 켜짐"><span class="spk-wrap" aria-hidden="true"><span class="spk"></span><span class="spk-w"></span><span class="spk-x"></span></span>소리</button>
+      <button id="bNew" class="hbtn gold" type="button">새 대국</button>
+    </div>
+  </header>
+  <div id="statusbar">
+    <span id="turnIcon" aria-hidden="true"></span>
+    <span id="turnLabel"></span>
+    <span id="banner"></span>
+    <span id="gradeBadge" aria-label="AI 급수"></span>
+    <span id="record"></span>
+    <span id="winrate" aria-label="승률"></span>
+  </div>
+  <div id="boardWrap"><div id="board">
+    <svg id="linesSvg"></svg>
+    <div id="marks"></div>
+    <div id="pieces"></div>
+    <svg id="hintSvg"></svg>
+  </div></div>
+  <div id="strip">
+    <div id="lastText" title="눌러서 직전 수 판으로 다시 보기"></div>
+    <div id="chips"></div>
+  </div>
+  <div id="toolbar">
+    <button id="bUndo" type="button">무르기</button>
+    <button id="bPass" type="button">쉼</button>
+    <button id="bFlip" type="button">돌리기</button>
+    <button id="bLast" type="button">마지막 수</button>
+    <button id="bHist" type="button">기보</button>
+    <button id="bScore" type="button">점수</button>
+    <button id="bResign" type="button">기권</button>
+  </div>
+</div>
+<div id="panel"><div class="veil"></div><div class="sheet">
+  <button class="close" id="pClose" type="button">닫기</button>
+  <div id="pBody"></div>
+</div></div>
+<div id="resignDlg" role="dialog" aria-modal="true" aria-labelledby="resignTitle">
+  <div class="veil"></div>
+  <div class="dlg">
+    <h3 id="resignTitle">기권</h3>
+    <p class="rmsg">정말 기권하시겠습니까?</p>
+    <p class="rsub" id="resignSub"></p>
+    <div class="rbtns">
+      <button id="resignCancel" type="button">취소</button>
+      <button id="resignOk" type="button">기권하기</button>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/*========================= ENGINE =========================*/
+//<<ENGINE
+const ROWS=10, COLS=9;
+const SETUPS=[['E','N','N','E'],['N','E','E','N'],['E','N','E','N'],['N','E','N','E']];
+const SETUP_NAMES=['상마마상','마상상마','상마상마','마상마상'];
+const VAL={R:13,C:7,N:5,E:3,A:3,P:2};
+const CHAR={0:{K:'楚',A:'士',R:'車',C:'包',N:'馬',E:'象',P:'卒'},
+            1:{K:'漢',A:'仕',R:'車',C:'包',N:'馬',E:'象',P:'兵'}};
+
+function initialBoard(setups){
+  const bd=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  const put=(s,r,c,t)=>{ bd[r][c]={t,s}; };
+  // 한(漢, s=1) — 위쪽. 한 입장 왼쪽→오른쪽이 판 열 7,6,2,1
+  put(1,0,0,'R'); put(1,0,8,'R');
+  SETUPS[setups[1]].forEach((t,i)=>{ put(1,0,[7,6,2,1][i],t); });
+  put(1,2,1,'C'); put(1,2,7,'C');
+  put(1,1,4,'K'); put(1,0,3,'A'); put(1,0,5,'A');
+  for(const c of [0,2,4,6,8]) put(1,3,c,'P');
+  // 초(楚, s=0) — 아래쪽. 초 입장 왼쪽→오른쪽이 판 열 1,2,6,7
+  put(0,9,0,'R'); put(0,9,8,'R');
+  SETUPS[setups[0]].forEach((t,i)=>{ put(0,9,[1,2,6,7][i],t); });
+  put(0,7,1,'C'); put(0,7,7,'C');
+  put(0,8,4,'K'); put(0,9,3,'A'); put(0,9,5,'A');
+  for(const c of [0,2,4,6,8]) put(0,6,c,'P');
+  return bd;
+}
+function cloneBoard(bd){ return bd.map(row=>row.map(p=>p?{t:p.t,s:p.s}:null)); }
+function inBoard(r,c){ return r>=0&&r<ROWS&&c>=0&&c<COLS; }
+function inPalace(r,c,s){ return c>=3&&c<=5 && (s===1 ? (r>=0&&r<=2) : (r>=7&&r<=9)); }
+// 궁성 대각선(모서리↔중심) 잇는 점 목록 — 양쪽 궁성 모두
+function diagNbrs(r,c){
+  const res=[];
+  for(const s of [0,1]){
+    const top=s===1?0:7, bot=s===1?2:9, mr=s===1?1:8;
+    if(c===4&&r===mr){ res.push([top,3],[top,5],[bot,3],[bot,5]); }
+    else if((c===3||c===5)&&(r===top||r===bot)){ res.push([mr,4]); }
+  }
+  return res;
+}
+const _DIAG=[];
+for(let _dr=0;_dr<ROWS;_dr++) for(let _dc=0;_dc<COLS;_dc++) _DIAG[_dr*COLS+_dc]=diagNbrs(_dr,_dc);
+function genMoves(bd,r,c){
+  const p=bd[r][c]; if(!p) return [];
+  const s=p.s, res=[];
+  switch(p.t){
+    case 'K': case 'A':{
+      for(let k=0;k<4;k++){
+        const rr=r+_ORTH4[k][0], cc=c+_ORTH4[k][1];
+        if(!inPalace(rr,cc,s)) continue;
+        const q=bd[rr][cc]; if(!(q&&q.s===s)) res.push([rr,cc]);
+      }
+      const dg=_DIAG[r*COLS+c];
+      for(let k=0;k<dg.length;k++){
+        const rr=dg[k][0], cc=dg[k][1];
+        if(!inPalace(rr,cc,s)) continue;
+        const q=bd[rr][cc]; if(!(q&&q.s===s)) res.push([rr,cc]);
+      }
+      break;
+    }
+    case 'R':{
+      for(let k=0;k<4;k++){
+        const dr=_ORTH4[k][0], dc=_ORTH4[k][1];
+        let rr=r+dr, cc=c+dc;
+        while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS){
+          const q=bd[rr][cc];
+          if(q){ if(q.s!==s) res.push([rr,cc]); break; }
+          res.push([rr,cc]); rr+=dr; cc+=dc;
+        }
+      }
+      const dg=_DIAG[r*COLS+c];
+      for(let k=0;k<dg.length;k++){
+        const rr=dg[k][0], cc=dg[k][1], q=bd[rr][cc];
+        if(q){ if(q.s!==s) res.push([rr,cc]); continue; }
+        res.push([rr,cc]);
+        const fr=2*rr-r, fc=2*cc-c; // 모서리→중심 넘어 반대 모서리
+        if(fr>=0&&fr<ROWS&&fc>=0&&fc<COLS&&(inPalace(fr,fc,0)||inPalace(fr,fc,1))){
+          const q2=bd[fr][fc];
+          if(!q2||q2.s!==s) res.push([fr,fc]);
+        }
+      }
+      break;
+    }
+    case 'C':{
+      for(let k=0;k<4;k++){
+        const dr=_ORTH4[k][0], dc=_ORTH4[k][1];
+        let rr=r+dr, cc=c+dc, screened=false;
+        while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS){
+          const q=bd[rr][cc];
+          if(!screened){
+            if(q){ if(q.t==='C') break; screened=true; } // 포는 넘지 못함
+          }else{
+            if(q){ if(q.s!==s&&q.t!=='C') res.push([rr,cc]); break; } // 포를 잡지 못함
+            res.push([rr,cc]);
+          }
+          rr+=dr; cc+=dc;
+        }
+      }
+      // 궁성 대각: 모서리에서 중심의 기물(포 제외)을 넘어 반대 모서리로
+      if(c===3||c===5){
+        let mr=-1;
+        if(r===0||r===2) mr=1; else if(r===7||r===9) mr=8;
+        if(mr>=0){
+          const tr=2*mr-r, tc=8-c, mid=bd[mr][4];
+          if(mid&&mid.t!=='C'){
+            const q=bd[tr][tc];
+            if(!q) res.push([tr,tc]);
+            else if(q.s!==s&&q.t!=='C') res.push([tr,tc]);
+          }
+        }
+      }
+      break;
+    }
+    case 'N':{
+      for(let k=0;k<8;k++){
+        const dr=_NOFF[k][0], dc=_NOFF[k][1];
+        const lr=(dr===-2||dr===2)?r+dr/2:r, lc=(dc===-2||dc===2)?c+dc/2:c;
+        if(lr<0||lr>=ROWS||lc<0||lc>=COLS||bd[lr][lc]) continue; // 멱
+        const rr=r+dr, cc=c+dc;
+        if(rr<0||rr>=ROWS||cc<0||cc>=COLS) continue;
+        const q=bd[rr][cc]; if(!(q&&q.s===s)) res.push([rr,cc]);
+      }
+      break;
+    }
+    case 'E':{
+      for(let k=0;k<8;k++){
+        const dr=_EOFF[k][0], dc=_EOFF[k][1];
+        const sdr=dr>0?1:-1, sdc=dc>0?1:-1;
+        const dR=(dr===-3||dr===3), dC=(dc===-3||dc===3);
+        const sr=dR?r+sdr:r, sc=dC?c+sdc:c;
+        const mr2=dR?r+2*sdr:r+sdr, mc2=dC?c+2*sdc:c+sdc;
+        const rr=r+dr, cc=c+dc;
+        if(rr<0||rr>=ROWS||cc<0||cc>=COLS) continue;
+        if(sr<0||sr>=ROWS||sc<0||sc>=COLS||mr2<0||mr2>=ROWS||mc2<0||mc2>=COLS) continue;
+        if(bd[sr][sc]||bd[mr2][mc2]) continue; // 두 단계 멱
+        const q=bd[rr][cc]; if(!(q&&q.s===s)) res.push([rr,cc]);
+      }
+      break;
+    }
+    case 'P':{
+      const f=s===0?-1:1;
+      let rr=r+f;
+      if(rr>=0&&rr<ROWS){ const q=bd[rr][c]; if(!(q&&q.s===s)) res.push([rr,c]); }
+      if(c-1>=0){ const q=bd[r][c-1]; if(!(q&&q.s===s)) res.push([r,c-1]); }
+      if(c+1<COLS){ const q=bd[r][c+1]; if(!(q&&q.s===s)) res.push([r,c+1]); }
+      const ep=s===0?1:0; // 상대 궁성 안에서 앞쪽 대각선만
+      const dg=_DIAG[r*COLS+c];
+      for(let k=0;k<dg.length;k++){
+        const rr2=dg[k][0], cc2=dg[k][1];
+        if(!inPalace(rr2,cc2,ep)) continue;
+        if(s===0?rr2<r:rr2>r){ const q=bd[rr2][cc2]; if(!(q&&q.s===s)) res.push([rr2,cc2]); }
+      }
+      break;
+    }
+  }
+  return res;
+}
+
+function findKing(bd,s){
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const p=bd[r][c]; if(p&&p.t==='K'&&p.s===s) return [r,c];
+  }
+  return null;
+}
+function applyMove(bd,f,t){
+  const nb=cloneBoard(bd);
+  nb[t[0]][t[1]]=nb[f[0]][f[1]]; nb[f[0]][f[1]]=null;
+  return nb;
+}
+function isInCheck(bd,s){
+  const k=findKing(bd,s); if(!k) return true;
+  return isSquareAttacked(bd,k[0],k[1],1-s);
+}
+const _ORTH4=[[1,0],[-1,0],[0,1],[0,-1]];
+const _NOFF=[[-2,-1],[-2,1],[2,-1],[2,1],[-1,-2],[1,-2],[-1,2],[1,2]];
+const _EOFF=[[-3,-2],[-3,2],[3,-2],[3,2],[-2,-3],[-2,3],[2,-3],[2,3]];
+// (r,c)가 by 진영에게 공격당하는지 — 궁 칸에서 사방으로 거꾸로 훑어 빠르게 판정 (genMoves 전체 훑기와 결과 동일, 배열 할당 없음)
+function isSquareAttacked(bd,r,c,by){
+  // 직선: 각 방향의 첫 기물(포는 다리가 될 수 없음) 뒤 두 번째 기물이 상대 包, 첫 기물이 상대 車면 공격
+  for(let k=0;k<4;k++){
+    const dr=_ORTH4[k][0], dc=_ORTH4[k][1];
+    let rr=r+dr, cc=c+dc, seen=false;
+    while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS){
+      const p=bd[rr][cc];
+      if(p){
+        if(!seen){
+          if(p.t==='C') break;
+          if(p.s===by&&p.t==='R') return true;
+          seen=true;
+        }else{
+          if(p.s===by&&p.t==='C') return true;
+          break;
+        }
+      }
+      rr+=dr; cc+=dc;
+    }
+  }
+  // 馬 — 길목(멱)이 비어 있어야 한다
+  for(let k=0;k<8;k++){
+    const dr=_NOFF[k][0], dc=_NOFF[k][1];
+    const ar=r+dr, ac=c+dc; if(ar<0||ar>=ROWS||ac<0||ac>=COLS) continue;
+    const q=bd[ar][ac]; if(!q||q.s!==by||q.t!=='N') continue;
+    let lr,lc;
+    if(dr===-2||dr===2){ lr=r+dr/2; lc=c+dc; } else { lr=r+dr; lc=c+dc/2; }
+    if(!bd[lr][lc]) return true;
+  }
+  // 象 — 두 단계 길목이 비어 있어야 한다 (첫 칸은 3칸 축 방향, 두 번째는 대각)
+  for(let k=0;k<8;k++){
+    const dr=_EOFF[k][0], dc=_EOFF[k][1];
+    const ar=r+dr, ac=c+dc; if(ar<0||ar>=ROWS||ac<0||ac>=COLS) continue;
+    const q=bd[ar][ac]; if(!q||q.s!==by||q.t!=='E') continue;
+    const sdr=dr>0?1:-1, sdc=dc>0?1:-1;
+    let b1r,b1c,b2r,b2c;
+    if(dr===-3||dr===3){ b1r=ar-sdr; b1c=ac; b2r=ar-2*sdr; b2c=ac-sdc; }
+    else { b1r=ar; b1c=ac-sdc; b2r=ar-sdr; b2c=ac-2*sdc; }
+    if(!bd[b1r][b1c]&&!bd[b2r][b2c]) return true;
+  }
+  // 궁성 기하: ps=0 초 궁성(7~9행) ps=1 한 궁성(0~2행), -1이면 궁성 밖
+  const inCol=c>=3&&c<=5;
+  const ps=(inCol&&r>=7&&r<=9)?0:((inCol&&r>=0&&r<=2)?1:-1);
+  if(ps>=0){
+    const mr=ps===0?8:1, top=ps===0?7:0, bot=ps===0?9:2;
+    const center=(r===mr&&c===4);
+    const corner=(r===top||r===bot)&&(c===3||c===5);
+    // 궁·사 — 같은 궁성 안에서 한 칸(직선·대각)
+    if(ps===by){
+      for(let k=0;k<4;k++){
+        const rr=r+_ORTH4[k][0], cc=c+_ORTH4[k][1];
+        if(cc<3||cc>5||rr<top||rr>bot) continue;
+        const q=bd[rr][cc]; if(q&&q.s===by&&(q.t==='K'||q.t==='A')) return true;
+      }
+    }
+    // 대각으로 한 칸: 궁·사(상대 궁성 안일 때만)와 車
+    if(center){
+      for(let k=0;k<2;k++){
+        const rr=k===0?top:bot;
+        for(let j=0;j<2;j++){
+          const cc=j===0?3:5;
+          const q=bd[rr][cc]; if(!q||q.s!==by) continue;
+          if(q.t==='R') return true;
+          if(ps===by&&(q.t==='K'||q.t==='A')) return true;
+        }
+      }
+    }else if(corner){
+      const q=bd[mr][4];
+      if(q&&q.s===by&&(q.t==='R'||(ps===by&&(q.t==='K'||q.t==='A')))) return true;
+      // 궁성 모서리에서 반대 모서리로: 車는 중앙이 비었을 때, 包는 중앙에 (包가 아닌) 다리가 있을 때
+      const q2=bd[2*mr-r][8-c];
+      if(q2&&q2.s===by){
+        if(q2.t==='R'&&!q) return true;
+        if(q2.t==='C'&&q&&q.t!=='C') return true;
+      }
+    }
+  }
+  // 졸/병 — 앞·옆, 상대 궁성 안에서는 앞 대각
+  {
+    const br=by===0?r+1:r-1;
+    if(br>=0&&br<ROWS){ const q=bd[br][c]; if(q&&q.s===by&&q.t==='P') return true; }
+    if(c-1>=0){ const q=bd[r][c-1]; if(q&&q.s===by&&q.t==='P') return true; }
+    if(c+1<COLS){ const q=bd[r][c+1]; if(q&&q.s===by&&q.t==='P') return true; }
+    // 상대 궁성(ps===1-by) 안에서만 앞 대각 (궁성 기하는 위에서 계산됨)
+    if(ps===1-by){
+      const mr=ps===0?8:1, top=ps===0?7:0, bot=ps===0?9:2;
+      const dir=by===0?-1:1; // 졸/병이 전진하는 행 방향(초는 위로=-1)
+      if((r===mr&&c===4)){
+        for(let k=0;k<2;k++){
+          const rr=k===0?top:bot;
+          for(let j=0;j<2;j++){
+            const cc=j===0?3:5;
+            // 공격자(공격 방향의 반대쪽에 있는 대각 이웃)가 궁으로 전진했을 때
+            if((rr-r)===-dir){ const q=bd[rr][cc]; if(q&&q.s===by&&q.t==='P') return true; }
+          }
+        }
+      }else if((r===top||r===bot)&&(c===3||c===5)){
+        if((mr-r)===-dir){ const q=bd[mr][4]; if(q&&q.s===by&&q.t==='P') return true; }
+      }
+    }
+  }
+  return false;
+}
+// includePass: 한 수 쉼(패스) 포함 — 장군 중일 때는 없음
+function allLegalMoves(bd,s,includePass){
+  const out=[];
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const p=bd[r][c]; if(!p||p.s!==s) continue;
+    for(const [rr,cc] of genMoves(bd,r,c)){
+      const nb=applyMove(bd,[r,c],[rr,cc]);
+      if(!isInCheck(nb,s)) out.push({f:[r,c],t:[rr,cc]});
+    }
+  }
+  if(includePass&&!isInCheck(bd,s)) out.push({pass:true});
+  return out;
+}
+// 기보 재생 — 무르기·미리보기용
+function replay(setups,history,upto){
+  let bd=initialBoard(setups);
+  const n=upto===undefined?history.length:upto;
+  for(let i=0;i<n;i++){
+    const m=history[i];
+    if(!m.pass) bd=applyMove(bd,m.f,m.to);
+  }
+  return bd;
+}
+function turnAfter(history){
+  return history.length ? 1-history[history.length-1].s : 0;
+}
+function materialScore(bd){
+  let cho=0, han=0;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const p=bd[r][c]; if(p&&p.t!=='K'){ if(p.s===0) cho+=VAL[p.t]; else han+=VAL[p.t]; }
+  }
+  return {cho,han:han+1.5}; // 한은 덤 1.5점
+}
+/*========================= 등급별 AI (18급~1급) — 평가 · 탐색 =========================*/
+// 18급(입문) ~ 1급(최고). 숫자가 작을수록 강하다.
+const GRADE_MIN=1, GRADE_MAX=18;
+function clampGrade(g){ const n=Math.round(Number(g)); return isFinite(n)?Math.max(GRADE_MIN,Math.min(GRADE_MAX,n)):GRADE_MAX; }
+const _CEN=[0,0.3,0.65,0.85,1,0.85,0.65,0.3,0];
+// 평가 등급 — base(입문·초급) / mid(중급) / high(고급)
+const AI_TIER={
+  base:{ pst:0.35, pawnW:0.90, defend:0,    check:0,    kingExpose:0   },
+  mid :{ pst:0.80, pawnW:1.05, defend:0.25, check:0.45, kingExpose:0.5 },
+  high:{ pst:1.00, pawnW:1.18, defend:0.45, check:0.75, kingExpose:1.0 }
+};
+// 급수별 파라미터
+//  maxDepth: 반복 심화 목표 깊이 · timeMs: 시간 예산 · noise: 루트 평가 랜덤 노이즈(±) · jitter: 평가 미세 흔들림
+//  topK: 상위 K수 중 무작위 선택 · blunder: 큰 실수(무작위 합법 수) 확률 · book: 오프닝북 확률 · q: 정적 탐색 깊이 · tier: 평가 등급
+const AI_LEVELS={
+  18:{maxDepth:1, timeMs:400,  noise:52,   jitter:0.50, topK:6, blunder:0.20, book:0.00, q:0, tier:'base'},
+  17:{maxDepth:1, timeMs:400,  noise:44,   jitter:0.50, topK:5, blunder:0.16, book:0.00, q:0, tier:'base'},
+  16:{maxDepth:1, timeMs:400,  noise:36,   jitter:0.45, topK:5, blunder:0.12, book:0.00, q:0, tier:'base'},
+  15:{maxDepth:1, timeMs:400,  noise:28,   jitter:0.45, topK:4, blunder:0.08, book:0.05, q:0, tier:'base'},
+  14:{maxDepth:1, timeMs:500,  noise:15,   jitter:0.40, topK:4, blunder:0.03, book:0.10, q:0, tier:'base'},
+  13:{maxDepth:1, timeMs:500,  noise:11,   jitter:0.35, topK:4, blunder:0.00, book:0.15, q:0, tier:'base'},
+  12:{maxDepth:2, timeMs:900,  noise:8.0,  jitter:0.30, topK:4, blunder:0.00, book:0.20, q:0, tier:'base'},
+  11:{maxDepth:2, timeMs:900,  noise:5.5,  jitter:0.30, topK:3, blunder:0.00, book:0.25, q:0, tier:'base'},
+  10:{maxDepth:2, timeMs:900,  noise:3.8,  jitter:0.25, topK:3, blunder:0.00, book:0.30, q:0, tier:'base'},
+  9: {maxDepth:2, timeMs:700,  noise:2.2,  jitter:0.20, topK:3, blunder:0.00, book:0.40, q:0, tier:'mid'},
+  8: {maxDepth:2, timeMs:700,  noise:1.7,  jitter:0.18, topK:2, blunder:0.00, book:0.45, q:2, tier:'mid'},
+  7: {maxDepth:2, timeMs:700,  noise:1.2,  jitter:0.15, topK:2, blunder:0.00, book:0.50, q:2, tier:'mid'},
+  6: {maxDepth:3, timeMs:700,  noise:0.8,  jitter:0.12, topK:1, blunder:0.00, book:0.60, q:2, tier:'mid'},
+  5: {maxDepth:3, timeMs:700,  noise:0.5,  jitter:0.10, topK:1, blunder:0.00, book:0.65, q:2, tier:'mid'},
+  4: {maxDepth:3, timeMs:500,  noise:0.35, jitter:0.08, topK:1, blunder:0.00, book:0.80, q:3, tier:'high'},
+  3: {maxDepth:4, timeMs:800,  noise:0.22, jitter:0.05, topK:1, blunder:0.00, book:0.85, q:3, tier:'high'},
+  2: {maxDepth:4, timeMs:1100, noise:0.10, jitter:0.02, topK:1, blunder:0.00, book:0.90, q:3, tier:'high'},
+  1: {maxDepth:5, timeMs:1500, noise:0,    jitter:0,    topK:1, blunder:0.00, book:0.95, q:3, tier:'high'}
+};
+function gradeProfile(g){ g=clampGrade(g); const L=AI_LEVELS[g]; return Object.assign({grade:g}, L, AI_TIER[L.tier]); }
+
+let _aiPr=null;
+const _INF=1e9, _MATE=90000;
+
+/*--- 위치·기물 평가 (PST 포함) ---*/
+const AI_BASE_PR=Object.assign({grade:100}, AI_TIER.base);
+function _buildTables(pr){
+  const T={};
+  for(const t of ['K','A','R','C','N','E','P']){
+    const arr=new Float64Array(90);
+    for(let adv=0;adv<10;adv++) for(let c=0;c<9;c++){
+      let v=VAL[t]||0;   // 궁(K)은 VAL에 없음 — 위치 점수만
+      switch(t){
+        case 'K': break; // 궁은 평가 중 동적 판정(궁성 중앙 노출)
+        case 'A': if(pr.defend) v+=0.5*pr.defend; break;
+        case 'R': if(adv>=5) v+=(adv-4)*0.5*pr.pst; if(c===4) v+=0.3*pr.pst; break;
+        case 'C': if(c===4) v+=0.3*pr.pst; break;
+        case 'N': v+=_CEN[c]*(adv>=5?1:(adv>=3?0.7:0.4))*1.6*pr.pst + (adv>=6?0.5*pr.pst:0); break;
+        case 'E': v+=_CEN[c]*0.9*pr.pst + (adv>=5?0.6*pr.pst:0); break;
+        case 'P': v+=adv*0.85*pr.pawnW; if(adv>=7&&c>=3&&c<=5) v+=5; break;
+      }
+      arr[adv*9+c]=v;
+    }
+    T[t]=arr;
+  }
+  return T;
+}
+const _TBLC={};
+function _tbl(pr){ const k=(pr.grade!=null)?pr.grade:100; let T=_TBLC[k]; if(!T){ T=_TBLC[k]=_buildTables(pr); } return T; }
+
+function evaluate(bd,side){
+  const pr=_aiPr||AI_BASE_PR;
+  const T=_tbl(pr);
+  const pst=pr.pst;
+  let sc=0;
+  let pm0=0, pm1=0;
+  for(let r=0;r<ROWS;r++){
+    const row=bd[r];
+    for(let c=0;c<COLS;c++){
+      const p=row[c];
+      if(p&&p.t==='P'){ if(p.s===0) pm0|=1<<c; else pm1|=1<<c; }
+    }
+  }
+  for(let r=0;r<ROWS;r++){
+    const row=bd[r];
+    for(let c=0;c<COLS;c++){
+      const p=row[c]; if(!p) continue;
+      const s=p.s, ty=p.t;
+      const adv=s===0?(9-r):r;
+      let v=T[ty][adv*9+c];
+      if(ty==='R'){
+        if(((s===0?pm0:pm1)&(1<<c))===0) v+=1.0*pst;      // 열린 열(아군 졸·병 없음)
+      }else if(ty==='C'){
+        let scr=0;                                         // 다리 확보: 네 방향 첫 기물이 4칸 이내
+        for(let k=0;k<4;k++){
+          const dr=_ORTH4[k][0], dc=_ORTH4[k][1];
+          let rr=r+dr, cc=c+dc, st=0;
+          while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&st<4){
+            if(bd[rr][cc]){ scr++; break; }
+            rr+=dr; cc+=dc; st++;
+          }
+        }
+        v+=Math.min(scr,3)*0.30*pst;
+      }
+      if(ty==='K'&&pr.kingExpose&&adv===1&&c===4){
+        // 궁의 중앙 노출 감점 — 적 기물이 궁성 2칸 이내까지 들어오면 중앙 궁이 위험
+        let near=false;
+        for(let dr=-2;dr<=2&&!near;dr++){
+          const rr=r+dr; if(rr<0||rr>=ROWS) continue;
+          for(let dc=-2;dc<=2;dc++){
+            const cc=c+dc; if(cc<0||cc>=COLS) continue;
+            const q=bd[rr][cc]; if(q&&q.s!==s){ near=true; break; }
+          }
+        }
+        if(near) v-=0.8*pr.kingExpose;
+      }
+      if(pr.defend&&ty!=='K'&&ty!=='A'){
+        // 기물 보호 — 인접 8칸에 아군 기물이 있으면 지원(보호)
+        let sup=false;
+        for(let dr=-1;dr<=1&&!sup;dr++){
+          const rr=r+dr; if(rr<0||rr>=ROWS) continue;
+          for(let dc=-1;dc<=1;dc++){
+            if(!dr&&!dc) continue;
+            const cc=c+dc; if(cc<0||cc>=COLS) continue;
+            const q=bd[rr][cc]; if(q&&q.s===s){ sup=true; break; }
+          }
+        }
+        if(sup) v+=0.45*pr.defend;
+      }
+      sc+=s===0?v:-v;
+    }
+  }
+  let out=(side===0?sc:-sc);
+  if(pr.check&&isInCheck(bd,side)) out-=pr.check;   // 장군 압박: 차례인 쪽이 장군이면 불리
+  if(pr.jitter) out+=(Math.random()-0.5)*pr.jitter;
+  return out;
+}
+
+/*--- 검색용 제자리 착수/복원 + Zobrist 해시 + 치환표 ---*/
+const _PT={K:0,A:1,R:2,C:3,N:4,E:5,P:6};
+const _Z1=new Int32Array(7*2*90), _Z2=new Int32Array(7*2*90);
+{ let _s=88172645;
+  const _r=()=>{ _s^=_s<<13; _s^=_s>>>17; _s^=_s<<5; return _s|0; };
+  for(let i=0;i<_Z1.length;i++){ _Z1[i]=_r(); _Z2[i]=_r(); } }
+let _h1=0, _h2=0;
+function _hashBoard(bd){
+  let a=0,b=0;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const p=bd[r][c]; if(p){ const i=((_PT[p.t]*2+p.s)*90)+(r*COLS+c); a^=_Z1[i]; b^=_Z2[i]; }
+  }
+  _h1=a; _h2=b;
+}
+function _mk(bd,f,t){
+  const fr=(f/COLS)|0, fc=f-fr*COLS, tr=(t/COLS)|0, tc=t-tr*COLS;
+  const p=bd[fr][fc], cap=bd[tr][tc];
+  let i=(((_PT[p.t]*2+p.s)*90)+f); _h1^=_Z1[i]; _h2^=_Z2[i];
+  i=(((_PT[p.t]*2+p.s)*90)+t); _h1^=_Z1[i]; _h2^=_Z2[i];
+  if(cap){ i=(((_PT[cap.t]*2+cap.s)*90)+t); _h1^=_Z1[i]; _h2^=_Z2[i]; }
+  bd[tr][tc]=p; bd[fr][fc]=null;
+  return cap;
+}
+function _unmk(bd,f,t,cap){
+  const fr=(f/COLS)|0, fc=f-fr*COLS, tr=(t/COLS)|0, tc=t-tr*COLS;
+  const p=bd[tr][tc];
+  bd[fr][fc]=p; bd[tr][tc]=cap;
+  let i=(((_PT[p.t]*2+p.s)*90)+t); _h1^=_Z1[i]; _h2^=_Z2[i];
+  i=(((_PT[p.t]*2+p.s)*90)+f); _h1^=_Z1[i]; _h2^=_Z2[i];
+  if(cap){ i=(((_PT[cap.t]*2+cap.s)*90)+t); _h1^=_Z1[i]; _h2^=_Z2[i]; }
+}
+const _TT=new Map();
+function _ttKey(side){ return (((_h1&0x1ffffff)*2+side)*0x2000000)+(_h2&0x1ffffff); }
+
+// 합법 수 생성(검색용, 빠름) — f/t는 칸 번호(r*9+c), cap·cv(잡히는 말 가치)·av(잡는 말 가치)
+function _genLegal(bd,side,capsOnly){
+  const out=[];
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const p=bd[r][c]; if(!p||p.s!==side) continue;
+    const mv=genMoves(bd,r,c), f=r*COLS+c, av=VAL[p.t];
+    for(let k=0;k<mv.length;k++){
+      const rr=mv[k][0], cc=mv[k][1], capP=bd[rr][cc];
+      if(capsOnly&&!capP) continue;
+      const t=rr*COLS+cc;
+      const cap=_mk(bd,f,t);
+      const legal=!isInCheck(bd,side);
+      _unmk(bd,f,t,cap);
+      if(legal) out.push({f:f,t:t,pt:p.t,cap:capP?capP.t:null,cv:capP?VAL[capP.t]:0,av:av});
+    }
+  }
+  return out;
+}
+
+/*--- 정적 탐색 (Quiescence) — 포획만 이어 읽어 '공짜 말 내주기·수평선 착각'을 줄인다 ---*/
+let _qn=0;
+function _quiesce(bd,side,alpha,beta,qd){
+  _nodes++; _qn++;
+  if((_nodes&127)===0&&Date.now()>_deadline) throw _TIMEOUT;
+  const inChk=isInCheck(bd,side);
+  let best;
+  if(!inChk){
+    best=evaluate(bd,side);
+    if(best>=beta) return best;
+    if(best>alpha) alpha=best;
+    if(qd<=0) return best;
+  }else{
+    best=-_INF;
+    if(qd<=0) return evaluate(bd,side)-0.5;
+  }
+  const caps=_genLegal(bd,side,!inChk);   // 장군이면 모든 피하는 수, 아니면 포획만
+  if(inChk&&!caps.length) return -_MATE;
+  caps.sort((a,b)=>(b.cv*16-b.av)-(a.cv*16-a.av));
+  for(let k=0;k<caps.length;k++){
+    const m=caps[k];
+    if(!inChk&&best+m.cv+0.5<=alpha) continue; // 델타 가지치기: 이 포획으로 alpha를 못 넘으면 건너뜀
+    const cap=_mk(bd,m.f,m.t);
+    const sc=-_quiesce(bd,1-side,-beta,-alpha,qd-1);
+    _unmk(bd,m.f,m.t,cap);
+    if(sc>best) best=sc;
+    if(best>alpha) alpha=best;
+    if(alpha>=beta) break;
+  }
+  return best;
+}
+
+const _TIMEOUT={};
+let _nodes=0, _deadline=0;
+
+// 수 정렬 점수 — TT 수 > 포획(MVV-LVA) > 중앙 지향·전진
+function _ordPos(bd,m){
+  const tr=(m.t/COLS)|0, tc=m.t-tr*COLS;
+  const p=bd[(m.f/COLS)|0][m.f%COLS];
+  const adv=(p.s===0)?(9-tr):tr;
+  return _CEN[tc]*10 + (p.t==='P'?adv*2:adv*0.5);
+}
+
+function _negamax(bd,side,depth,alpha,beta){
+  _nodes++;
+  if((_nodes&127)===0&&Date.now()>_deadline) throw _TIMEOUT;
+  const key=_ttKey(side);
+  const ent=_TT.get(key);
+  let ttCode=0;
+  if(ent){
+    ttCode=ent.m;
+    if(ent.d>=depth){
+      if(ent.f===0) return ent.s;
+      if(ent.f===1){ if(ent.s>alpha) alpha=ent.s; }
+      else if(ent.f===2){ if(ent.s<beta) beta=ent.s; }
+      if(alpha>=beta) return ent.s;
+    }
+  }
+  if(depth<=0){
+    if(_aiPr&&_aiPr.q>0) return _quiesce(bd,side,alpha,beta,_aiPr.q);
+    return evaluate(bd,side);
+  }
+  const chk=isInCheck(bd,side);
+  const moves=_genLegal(bd,side,false);
+  if(!chk) moves.push({pass:true});
+  if(!moves.length) return chk?-_MATE:0;
+  for(let i=0;i<moves.length;i++){
+    const m=moves[i];
+    m.ord=m.pass?-1e6:(((m.f*90+m.t+1)===ttCode)?1e7:(m.cap?(100000+m.cv*16-m.av):_ordPos(bd,m)));
+  }
+  moves.sort((a,b)=>b.ord-a.ord);
+  let best=-_INF, bestCode=0, a=alpha, flag=2; // 2=상한(upper) 1=하한(lower) 0=정확
+  for(let i=0;i<moves.length;i++){
+    const m=moves[i];
+    let sc;
+    if(m.pass){
+      sc=-_negamax(bd,1-side,depth-1,-beta,-a)-40;
+    }else{
+      const cap=_mk(bd,m.f,m.t);
+      sc=-_negamax(bd,1-side,depth-1,-beta,-a);
+      _unmk(bd,m.f,m.t,cap);
+    }
+    if(sc>best){ best=sc; bestCode=m.pass?0:(m.f*90+m.t+1); }
+    if(sc>a){ a=sc; flag=0; }
+    if(a>=beta){ flag=1; break; }
+  }
+  if(_TT.size>=40000) _TT.clear();
+  _TT.set(key,{d:depth,s:best,f:flag,m:bestCode});
+  return best;
+}
+
+// 루트 탐색 — fullWin이면 모든 후보의 정확한 점수, 아니면 알파베타로 최선 하나만
+function _rootSearch(wb,side,depth,moves,fullWin){
+  const results=[];
+  let alpha=-_INF, best=null, bestSc=-_INF;
+  for(let i=0;i<moves.length;i++){
+    const m=moves[i];
+    let sc;
+    if(m.pass){
+      sc=-_negamax(wb,1-side,depth-1,-_INF,fullWin?_INF:-alpha)-50;
+    }else{
+      const cap=_mk(wb,m.f,m.t);
+      sc=-_negamax(wb,1-side,depth-1,-_INF,fullWin?_INF:-alpha);
+      _unmk(wb,m.f,m.t,cap);
+    }
+    const v=sc+(m._n||0);   // 루트 노이즈(급수별)
+    results.push({m:m,sc:v});
+    if(v>bestSc){ bestSc=v; best=m; }
+    if(v>alpha) alpha=v;
+    if(Date.now()>_deadline) return {results:results,best:best,bestSc:bestSc,complete:false};
+  }
+  return {results:results,best:best,bestSc:bestSc,complete:true};
+}
+
+/*--- 정석 오프닝북 — 마상상마 등 표준 포진의 초반 수순 (좌표: [행,열,행,열]) ---*/
+const _BOOK_LINES=[
+  // 귀마 → 중앙 포 → 중앙 졸
+  [[9,1,7,2],[0,7,2,6],[7,1,7,4],[2,7,2,4],[6,4,5,4],[3,4,4,4],[9,7,7,6],[0,1,2,2]],
+  // 중앙 졸 → 귀마 → 중앙 포 (마상상마 표준)
+  [[6,4,5,4],[3,4,4,4],[9,1,7,2],[0,7,2,6],[7,1,7,4],[2,7,2,4],[9,7,7,6],[0,1,2,2]],
+  // 오른쪽 귀마 먼저 → 오른쪽 포
+  [[9,7,7,6],[0,1,2,2],[7,7,7,4],[2,1,2,4],[6,4,5,4],[3,4,4,4]],
+  // 중앙 졸 → 안상 올리기 → 귀마
+  [[6,4,5,4],[3,4,4,4],[9,2,6,4],[0,6,3,4],[9,1,7,2],[0,7,2,6]],
+  // 변 졸 → 귀마 → 중앙 포
+  [[6,2,5,2],[3,6,4,6],[9,1,7,2],[0,7,2,6],[7,1,7,4],[2,7,2,4]],
+  // 끝 졸 → 차 자리 열기 → 귀마
+  [[6,0,5,0],[3,8,4,8],[9,1,7,2],[0,7,2,6],[7,1,7,4],[2,7,2,4]]
+];
+let _bookMap=null;
+function _bdKey(bd){
+  let s='';
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){ const p=bd[r][c]; s+=p?(p.t+(p.s?'1':'0')):'.'; }
+  return s;
+}
+function _bookBuild(){
+  if(_bookMap) return _bookMap;
+  _bookMap=new Map();
+  const setups=[[1,1],[0,0],[2,2],[3,3]];
+  for(const st of setups){
+    for(const line of _BOOK_LINES){
+      const bd=initialBoard(st);
+      let side=0;
+      for(let i=0;i<line.length;i++){
+        const mv=line[i], f=mv[0]*COLS+mv[1], t=mv[2]*COLS+mv[3];
+        _hashBoard(bd);
+        const leg=_genLegal(bd,side,false);
+        if(!leg.some(x=>x.f===f&&x.t===t)) break;
+        const key=_bdKey(bd)+side;
+        let arr=_bookMap.get(key);
+        if(!arr){ arr=[]; _bookMap.set(key,arr); }
+        if(!arr.some(x=>x.f===f&&x.t===t)) arr.push({f:f,t:t});
+        _mk(bd,f,t);
+        side=1-side;
+      }
+    }
+  }
+  return _bookMap;
+}
+function bookMove(bd,side){
+  const arr=_bookBuild().get(_bdKey(bd)+side);
+  if(!arr||!arr.length) return null;
+  const pick=arr[Math.floor(Math.random()*arr.length)];
+  return {f:[(pick.f/COLS)|0,pick.f%COLS], t:[(pick.t/COLS)|0,pick.t%COLS]};
+}
+
+function _outMove(m){
+  if(!m) return null;
+  if(m.pass) return {pass:true};
+  return {f:[(m.f/COLS)|0,m.f%COLS], t:[(m.t/COLS)|0,m.t%COLS]};
+}
+
+// AI 한 수 선택 — grade(1~18)로 난이도 결정. 시간 예산 안에서 반복 심화, 초과 시 직전 완료 깊이의 최선 수를 돌려준다.
+let _lastAi={depth:0,book:false,nodes:0,ms:0,grade:null};
+function findAiMove(bd,side,grade){
+  const pr=gradeProfile(grade);
+  _aiPr=pr;
+  _nodes=0; _qn=0;
+  const t0=Date.now();
+  _deadline=t0+pr.timeMs;
+  _lastAi={depth:0,book:false,nodes:0,qnodes:0,ms:0,grade:pr.grade};
+  let pieces=0;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(bd[r][c]) pieces++;
+  const base=_genLegal(bd,side,false);
+  if(!base.length) return null;
+  // 오프닝북 (상위 급수일수록 자주 사용)
+  if(pr.book>0&&Math.random()<pr.book){
+    const bm=bookMove(bd,side);
+    if(bm){
+      const f=bm.f[0]*COLS+bm.f[1], t=bm.t[0]*COLS+bm.t[1];
+      if(base.some(x=>x.f===f&&x.t===t)){ _lastAi={depth:0,book:true,nodes:_nodes,qnodes:_qn,ms:Date.now()-t0,grade:pr.grade}; return bm; }
+    }
+  }
+  const inChk=isInCheck(bd,side);
+  const cands=base.slice();
+  if(!inChk) cands.push({pass:true,f:-1,t:-1});
+  for(const m of cands){
+    m._o=m.pass?-1e6:(m.cap?100000+m.cv*16-m.av:_ordPos(bd,m));
+    m._n=pr.noise?(Math.random()*2-1)*pr.noise:0;
+  }
+  cands.sort((a,b)=>b._o-a._o);
+  const fullWin=pr.topK>1;
+  let maxDepth=pr.maxDepth;
+  if(pr.maxDepth>=3){            // 중급 이상만 종반에 한 수 더 깊이 (입문·초급은 사양 깊이 고정)
+    if(pieces<=16) maxDepth+=1;
+    if(pieces<=8) maxDepth+=1;
+  }
+  let done=null, doneDepth=0;
+  for(let d=1; d<=maxDepth; d++){
+    if(d>1) cands.sort((a,b)=>(b._sc===undefined?-1e9:b._sc)-(a._sc===undefined?-1e9:a._sc));
+    const wb=cloneBoard(bd); _hashBoard(wb);
+    let r;
+    try{ r=_rootSearch(wb,side,d,cands,fullWin); }
+    catch(e){ if(e!==_TIMEOUT) throw e; break; }
+    if(!r.complete) break;
+    for(let i=0;i<r.results.length;i++) r.results[i].m._sc=r.results[i].sc;
+    done=r; doneDepth=d;
+    if(Date.now()>_deadline) break;
+    if(cands.length<=1) break;
+  }
+  if(!done){   // 1수도 마치기 전에 시간이 끝난 극단적 경우 — 합법 수 하나를 그대로 반환(멈추지 않음)
+    _lastAi={depth:0,book:false,nodes:_nodes,qnodes:_qn,ms:Date.now()-t0,grade:pr.grade};
+    const m=cands[0];
+    return m.pass?{pass:true}:_outMove(m);
+  }
+  _lastAi={depth:doneDepth,book:false,nodes:_nodes,qnodes:_qn,ms:Date.now()-t0,grade:pr.grade,score:done.bestSc};
+  const list=done.results;
+  const pool=list.filter(x=>!x.m.pass);
+  const use=pool.length?pool:list;
+  // 큰 실수: 입문~초급 저급수에서 가끔 무작위 합법 수
+  if(pr.blunder>0&&use.length>1&&Math.random()<pr.blunder){
+    return _outMove(use[Math.floor(Math.random()*use.length)].m);
+  }
+  use.sort((a,b)=>b.sc-a.sc);
+  const K=Math.min(pr.topK, use.length);
+  return _outMove(use[Math.floor(Math.random()*K)].m);
+}
+//ENGINE>>
+/*========================= UI =========================*/
+const $=id=>document.getElementById(id);
+const LS={
+  get(k,d){ try{ const v=localStorage.getItem(k); return v===null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+const PIECE_CHARS={K:'궁',A:'사',R:'차',C:'포',N:'마',E:'상',P:'졸'};
+const SNAME=s=>s===0?'초':'한';
+const CHARSIDE=s=>s===0?'楚':'漢';
+// 기물 크기(칸 기준) · 글자 크기(viewBox 100 기준) — 궁 > 車·包·馬·象 > 士·卒/兵 3단계 위계
+const PIECE_K={K:1.10,R:0.97,C:0.97,N:0.97,E:0.97,A:0.86,P:0.86};
+const PIECE_FS={K:0.62,R:0.56,C:0.56,N:0.56,E:0.56,A:0.52,P:0.52};
+
+function normRec(r){
+  r=(r&&typeof r==='object')?r:{};
+  return {win:+r.win||0, loss:+r.loss||0, draw:+r.draw||0};
+}
+const state={
+  setups: LS.get('janggi_setup',[1,1]),
+  history: LS.get('janggi_history',[]),
+  mode: LS.get('janggi_mode','ai0'),     // pvp | ai0(내가 초) | ai1(내가 한)
+  grade: clampGrade(LS.get('janggi_grade',18)), // AI 난이도 18급(입문)~1급(최고) — 초기 로드 시 저장하지 않음
+  flip: LS.get('janggi_flip',false),
+  showlast: LS.get('janggi_showlast',true),
+  over: LS.get('janggi_over',null),
+  sound: LS.get('janggi_sound',true),   // 소리 on/off — 개별 키, 사용자가 누를 때만 저장
+  record: normRec(LS.get('janggi_record',null)), // 대국 전적 {win,loss,draw} — 새 키, 대국 종료 시에만 저장
+  preview: null, sel: null, thinking: false
+};
+
+/*========================= SOUND =========================*/
+// 나무 장기말 착수음 — 외부 파일/네트워크 없이 Web Audio로 합성.
+// AudioContext 미지원 환경에서는 조용히 무시한다.
+const Sound=(()=>{
+  const AC=(typeof window!=='undefined')&&(window.AudioContext||window.webkitAudioContext);
+  let ctx=null, noise=null;
+  function ensure(){
+    if(!AC) return null;
+    try{
+      if(!ctx) ctx=new AC();
+      if(ctx.state==='suspended'){
+        const p=ctx.resume(); if(p&&p.catch) p.catch(()=>{});
+      }
+      return ctx;
+    }catch(e){ return null; }
+  }
+  function on(){ return !!state.sound; }
+  function noiseBuf(c){
+    if(!noise){
+      const n=Math.floor(c.sampleRate*0.5);
+      noise=c.createBuffer(1,n,c.sampleRate);
+      const d=noise.getChannelData(0);
+      for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+    }
+    return noise;
+  }
+  // 짧은 bandpass 노이즈 트랜지언트 — 말이 판에 닿는 어택
+  function click(c,t,dur,freq,q,vol){
+    const src=c.createBufferSource(); src.buffer=noiseBuf(c); src.loop=true;
+    const bp=c.createBiquadFilter();
+    bp.type='bandpass'; bp.frequency.setValueAtTime(freq,t); bp.Q.setValueAtTime(q,t);
+    const g=c.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol,t+0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    src.connect(bp); bp.connect(g); g.connect(c.destination);
+    src.start(t,Math.random()*0.3); src.stop(t+dur+0.02);
+  }
+  // 짧은 목재 공명 바디 — 피치가 살짝 떨어지며 감쇠
+  function wood(c,t,freq,dur,vol,type){
+    const o=c.createOscillator(); o.type=type||'sine';
+    o.frequency.setValueAtTime(freq*1.12,t);
+    o.frequency.exponentialRampToValueAtTime(freq,t+0.022);
+    const g=c.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol,t+0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  }
+  // 부드러운 톤(징·화음용)
+  function tone(c,t,freq,dur,vol,type,attack){
+    const o=c.createOscillator(); o.type=type||'sine';
+    o.frequency.setValueAtTime(freq,t);
+    const g=c.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol,t+(attack||0.008));
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t+dur+0.03);
+  }
+  // 징 울림 — 기본음 + 비화성 배음
+  function ring(c,t,freq,dur,vol){
+    tone(c,t,freq,dur,vol,'sine',0.006);
+    tone(c,t,freq*2.01,dur*0.55,vol*0.32,'sine',0.006);
+    tone(c,t,freq*3.02,dur*0.3,vol*0.12,'sine',0.006);
+  }
+  function move(cap){
+    if(!on()) return;
+    const c=ensure(); if(!c) return;
+    const t=c.currentTime+0.005;
+    if(cap){ // 포획 "딱!" — 강한 트랜지언트 + 2겹 목재 공명
+      click(c,t,0.05,2700,1.0,0.6);
+      click(c,t+0.012,0.032,4000,1.6,0.28);
+      wood(c,t,175,0.13,0.46);
+      wood(c,t+0.006,255,0.11,0.3,'triangle');
+      wood(c,t,120,0.15,0.2);
+    }else{ // 일반 착수 "탁!" — 밝은 트랜지언트 + ~215Hz 목재 공명
+      click(c,t,0.036,2100,1.15,0.42);
+      wood(c,t,215,0.1,0.34);
+      wood(c,t,430,0.045,0.1,'triangle');
+    }
+  }
+  function check(){ // 착수음 직후 긴장감 있는 2음 징
+    if(!on()) return;
+    const c=ensure(); if(!c) return;
+    const t=c.currentTime+0.16;
+    ring(c,t,740,0.3,0.24);          // F#5
+    ring(c,t+0.16,1046.5,0.46,0.26); // C6 — 트라이톤 긴장
+  }
+  function undo(){ // 가볍고 작은 "톡"
+    if(!on()) return;
+    const c=ensure(); if(!c) return;
+    const t=c.currentTime+0.005;
+    click(c,t,0.026,1500,1.4,0.2);
+    wood(c,t,235,0.062,0.16);
+  }
+  function end(){ // 외통/종료 — 차분한 3음 화음(G4·B4·D5)
+    if(!on()) return;
+    const c=ensure(); if(!c) return;
+    const t=c.currentTime+0.18;
+    [392,493.88,587.33].forEach((f,i)=>{
+      tone(c,t+i*0.07,f,0.8,0.15,'sine',0.025);
+      tone(c,t+i*0.07,f*2,0.45,0.04,'triangle',0.025);
+    });
+  }
+  function test(){ // 소리 다시 켤 때 확인용 가벼운 "탁"
+    if(!on()) return;
+    const c=ensure(); if(!c) return;
+    const t=c.currentTime+0.005;
+    click(c,t,0.03,2000,1.2,0.3);
+    wood(c,t,215,0.08,0.24);
+  }
+  return {move,check,undo,end,test,unlock:ensure,supported:()=>!!AC};
+})();
+let cs=40, pad=25;
+function save(){
+  LS.set('janggi_setup',state.setups); LS.set('janggi_history',state.history);
+  LS.set('janggi_mode',state.mode); LS.set('janggi_flip',state.flip);
+  LS.set('janggi_showlast',state.showlast); LS.set('janggi_over',state.over);
+  LS.set('janggi_grade',state.grade);
+  LS.set('janggi_board',replay(state.setups,state.history));
+}
+function aiSide(){ return state.mode==='ai0'?1:0; }
+function userSide(){ return state.mode==='ai0'?0:1; }
+function curBoard(){ return replay(state.setups,state.history,state.preview??state.history.length); }
+function viewRC(r,c){ return state.flip?[9-r,8-c]:[r,c]; }
+function boardRC(vr,vc){ return state.flip?[9-vr,8-vc]:[vr,vc]; }
+function xy(r,c){ const [vr,vc]=viewRC(r,c); return [pad+vc*cs, pad+vr*cs]; }
+
+function fit(){
+  const appW=Math.min(window.innerWidth||360, 600);
+  const availW=appW-14; // 좌우 여백 최소 — 폭을 꽉 채움
+  const hdr=Math.max(($('topbar')&&$('topbar').offsetHeight)||0, 44);
+  const stb=Math.max(($('statusbar')&&$('statusbar').offsetHeight)||0, 46);
+  const strp=Math.max(($('strip')&&$('strip').offsetHeight)||0, 84);
+  let tlb=($('toolbar')&&$('toolbar').offsetHeight)||0;
+  if(!tlb) tlb=102; // 4열 2줄(44px×2 + gap 6 + padding 8)
+  const availH=Math.max(230,(window.innerHeight||700)-(hdr+stb+strp+tlb+40));
+  cs=Math.floor(Math.min(availW/9.24, availH/10.24));
+  cs=Math.max(26, Math.min(56, cs));
+  pad=Math.round(cs*0.62);
+  document.documentElement.style.setProperty('--cs',cs+'px');
+  drawLines();
+  render();
+}
+
+function drawLines(){
+  const w=8*cs+2*pad, h=9*cs+2*pad, svg=$('linesSvg');
+  svg.setAttribute('width',w); svg.setAttribute('height',h);
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);
+  const lw=Math.max(1, +(cs*0.036).toFixed(2));
+  const fw=Math.max(2.6, +(cs*0.115).toFixed(2));
+  const x0=pad, y0=pad, x1=pad+8*cs, y1=pad+9*cs;
+  // 세로 나뭇결 — 외부 이미지 없이 SVG 곡선으로 생성 (판 크기에 대해 결정적)
+  let seed=20261225;
+  const rnd=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
+  let grain='';
+  const NG=Math.max(24, Math.round(w/8));
+  for(let i=0;i<NG;i++){
+    const gx=2+rnd()*(w-4), amp=1.2+rnd()*3.4, fr=0.006+rnd()*0.012, ph=rnd()*6.28;
+    const dark=rnd()<0.58, sw=(0.7+rnd()*1.8).toFixed(2);
+    const col=dark ? 'rgba(116,70,22,'+(0.05+rnd()*0.07).toFixed(2)+')' : 'rgba(255,238,196,'+(0.05+rnd()*0.06).toFixed(2)+')';
+    let d='M '+gx.toFixed(1)+' 0';
+    for(let y=7;y<=h;y+=7) d+=' L '+(gx+Math.sin(y*fr+ph)*amp).toFixed(1)+' '+y;
+    grain+='<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="'+sw+'" stroke-linecap="round"/>';
+  }
+  let s='<defs>'
+    +'<clipPath id="bclip"><rect x="0" y="0" width="'+w+'" height="'+h+'" rx="14"/></clipPath>'
+    +'<marker id="arrD" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="'+(cs*0.46).toFixed(1)+'" markerHeight="'+(cs*0.46).toFixed(1)+'" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#3A2209"/></marker>'
+    +'<marker id="arrG" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="'+(cs*0.34).toFixed(1)+'" markerHeight="'+(cs*0.34).toFixed(1)+'" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#FFDD96"/></marker>'
+    +'</defs>'
+    +'<g clip-path="url(#bclip)">'+grain+'</g>';
+  // 격자선
+  let gl='';
+  for(let c=0;c<COLS;c++){ const x=x0+c*cs; gl+='<line x1="'+x+'" y1="'+y0+'" x2="'+x+'" y2="'+y1+'"/>'; }
+  for(let r=0;r<ROWS;r++){ const y=y0+r*cs; gl+='<line x1="'+x0+'" y1="'+y+'" x2="'+x1+'" y2="'+y+'"/>'; }
+  s+='<g stroke="#3B2514" stroke-width="'+lw+'" stroke-linecap="round" opacity="0.9">'+gl+'</g>';
+  // 궁성 대각선
+  let dl='';
+  for(const [r1,c1,r2,c2] of [[0,3,2,5],[0,5,2,3],[7,3,9,5],[7,5,9,3]]){
+    const [ax,ay]=xy(r1,c1),[bx,by]=xy(r2,c2);
+    dl+='<line x1="'+ax+'" y1="'+ay+'" x2="'+bx+'" y2="'+by+'"/>';
+  }
+  s+='<g stroke="#3B2514" stroke-width="'+lw+'" stroke-linecap="round" opacity="0.85">'+dl+'</g>';
+  // 정통 이중 외곽선 — 안쪽 얇은 선 + 바깥 굵은 선
+  const e=Math.max(2.5, +(cs*0.16).toFixed(2));
+  s+='<rect x="'+x0+'" y="'+y0+'" width="'+(8*cs)+'" height="'+(9*cs)+'" rx="'+(cs*0.10).toFixed(1)+'" fill="none" stroke="#3B2514" stroke-width="'+Math.max(1.1,+(cs*0.042).toFixed(2))+'" stroke-linejoin="round" opacity="0.95"/>';
+  s+='<rect x="'+(x0-e).toFixed(1)+'" y="'+(y0-e).toFixed(1)+'" width="'+(8*cs+2*e).toFixed(1)+'" height="'+(9*cs+2*e).toFixed(1)+'" rx="'+(cs*0.24).toFixed(1)+'" fill="none" stroke="#3B2514" stroke-width="'+fw+'" stroke-linejoin="round"/>';
+  svg.innerHTML=s;
+  const hs=$('hintSvg');
+  hs.setAttribute('width',w); hs.setAttribute('height',h); hs.setAttribute('viewBox','0 0 '+w+' '+h);
+}
+
+/*--- 상아빛 팔각 나무말 ---*/
+const OCT=[[25,0],[75,0],[100,25],[100,75],[75,100],[25,100],[0,75],[0,25]];
+function octPoints(scale,dy){
+  const out=[];
+  for(const [x,y] of OCT) out.push((50+(x-50)*scale).toFixed(2)+','+(50+(y-50)*scale+dy).toFixed(2));
+  return out.join(' ');
+}
+const PIECE_FONT="'Hahmlet','Noto Serif KR','Noto Serif CJK KR','Nanum Myeongjo','AppleMyungjo','Songti SC','Batang',serif";
+let _pg=0;
+function cornerTicks(col){
+  // 이중 팔각 음각선(0.80)의 사선 모서리 중앙을 짧게 강조
+  const s=0.80, segs=[[30,10,10,30],[70,10,90,30],[90,70,70,90],[10,70,30,90]];
+  let t='';
+  for(const [x1,y1,x2,y2] of segs){
+    const ax=50+(x1-50)*s, ay=50+(y1-50)*s, bx=50+(x2-50)*s, by=50+(y2-50)*s;
+    t+='<line x1="'+(ax+(bx-ax)*0.22).toFixed(1)+'" y1="'+(ay+(by-ay)*0.22).toFixed(1)+'" x2="'+(ax+(bx-ax)*0.78).toFixed(1)+'" y2="'+(ay+(by-ay)*0.78).toFixed(1)+'"/>';
+  }
+  return '<g stroke="'+col+'" stroke-width="2.4" stroke-linecap="round">'+t+'</g>';
+}
+function pieceSVG(p,size,key){
+  const isCho=p.s===0;
+  const ink = isCho ? '#0F5A3F' : '#A81E24';                       // 초=송록, 한=진홍
+  const dec1= isCho ? 'rgba(15,90,63,.60)' : 'rgba(168,30,36,.58)'; // 진영 색 이중 팔각 음각선
+  const dec2= isCho ? 'rgba(15,90,63,.34)' : 'rgba(168,30,36,.32)';
+  const tick= isCho ? 'rgba(15,90,63,.55)' : 'rgba(168,30,36,.55)';
+  const uid='pg'+(key||('n'+(++_pg)));
+  const fsRaw=(PIECE_FS[p.t]||0.52)*100;
+  const fs=fsRaw.toFixed(1);
+  const ch=CHAR[p.s][p.t];
+  const hpx=Math.round(size*1.12);
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 112" width="'+size+'" height="'+hpx+'" aria-hidden="true">'
+    +'<defs>'
+    +'<linearGradient id="'+uid+'f" x1="0.12" y1="0" x2="0.86" y2="1">'
+      +'<stop offset="0" stop-color="#FFFCF2"/><stop offset="0.42" stop-color="#F8F0DD"/><stop offset="0.82" stop-color="#EDE0C6"/><stop offset="1" stop-color="#E4D3B1"/>'
+    +'</linearGradient>'
+    +'<linearGradient id="'+uid+'s" x1="0" y1="0" x2="0" y2="1">'
+      +'<stop offset="0" stop-color="#B7A07B"/><stop offset="0.55" stop-color="#9C8460"/><stop offset="1" stop-color="#7F6848"/>'
+    +'</linearGradient>'
+    +'</defs>'
+    // 나무말 두께(3D 옆면/베벨)
+    +'<polygon points="'+octPoints(1,8.6)+'" fill="url(#'+uid+'s)"/>'
+    // 상아빛 윗면
+    +'<polygon points="'+octPoints(1,0)+'" fill="url(#'+uid+'f)" stroke="#B29A76" stroke-width="1.5" stroke-linejoin="round"/>'
+    // 윗면 테두리 하이라이트
+    +'<polygon points="'+octPoints(0.925,0.5)+'" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="1.3" stroke-linejoin="round"/>'
+    // 진영 색 이중 팔각 음각선
+    +'<polygon points="'+octPoints(0.80,0)+'" fill="none" stroke="'+dec1+'" stroke-width="2" stroke-linejoin="round"/>'
+    +'<polygon points="'+octPoints(0.705,0)+'" fill="none" stroke="'+dec2+'" stroke-width="1.5" stroke-linejoin="round"/>'
+    +cornerTicks(tick)
+    // 한자(밝은 그림자 + 진영 색 글씨)
+    +'<text x="50" y="'+(50+fsRaw*0.355+1.3).toFixed(1)+'" text-anchor="middle" font-family="'+PIECE_FONT+'" font-weight="800" font-size="'+fs+'" fill="rgba(255,255,255,.8)">'+ch+'</text>'
+    +'<text x="50" y="'+(50+fsRaw*0.355).toFixed(1)+'" text-anchor="middle" font-family="'+PIECE_FONT+'" font-weight="800" font-size="'+fs+'" fill="'+ink+'">'+ch+'</text>'
+    +'</svg>';
+}
+
+function arrowPath(fx,fy,txx,tyy){
+  const dx=txx-fx, dy=tyy-fy, len=Math.hypot(dx,dy)||1;
+  const ux=dx/len, uy=dy/len;
+  // 출발점에서 살짝 앞, 도착 기물 가장자리 앞에서 멈춤
+  const s0=Math.min(cs*0.16, len*0.14), e0=Math.min(cs*0.48, len*0.30);
+  const ax=fx+ux*s0, ay=fy+uy*s0, bx=txx-ux*e0, by=tyy-uy*e0;
+  const bl=Math.hypot(bx-ax,by-ay)||1;
+  const off=Math.min(cs*0.42, bl*0.22);
+  const mx=(ax+bx)/2-uy*off, my=(ay+by)/2+ux*off;
+  return 'M '+ax.toFixed(1)+' '+ay.toFixed(1)+' Q '+mx.toFixed(1)+' '+my.toFixed(1)+' '+bx.toFixed(1)+' '+by.toFixed(1);
+}
+function lastMoveAt(k){ // k수 적용 후 마지막 수 = history[k-1]
+  return k>0 ? state.history[k-1] : null;
+}
+function fmtPos(rc){ return '('+(rc[1]+1)+','+(rc[0]+1)+')'; }
+function fmtMove(m){
+  if(m.pass) return '한 수 쉼';
+  let t=PIECE_CHARS[m.t]+' '+CHAR[m.s][m.t]+' '+fmtPos(m.f)+'→'+fmtPos(m.to);
+  if(m.cap) t+='  ·  '+(m.s===0?'한':'초')+' '+CHAR[1-m.s][m.cap]+' 포획';
+  return t;
+}
+function render(){
+  const bd=curBoard();
+  const k=state.preview??state.history.length;
+  const w=8*cs+2*pad, h=9*cs+2*pad;
+  $('board').style.width=w+'px'; $('board').style.height=h+'px';
+  const pk=$('pieces'), mk=$('marks'), hs=$('hintSvg');
+  pk.innerHTML=''; mk.innerHTML=''; hs.innerHTML='';
+
+  const lm=state.showlast?lastMoveAt(k):null;
+  // 마지막 수 표시: 출발 칸 앰버 점선 고리 + 중심점, 도착 칸 황금 발광 링(기물 아래)
+  if(lm&&!lm.pass){
+    const [fx,fy]=xy(lm.f[0],lm.f[1]);
+    const fd=document.createElement('div');
+    fd.className='mark from';
+    fd.style.left=fx+'px'; fd.style.top=fy+'px'; fd.style.width=(cs*0.78)+'px'; fd.style.height=(cs*0.78)+'px';
+    mk.appendChild(fd);
+    const [txx,tyy]=xy(lm.to[0],lm.to[1]);
+    const td=document.createElement('div');
+    td.className='mark to';
+    td.style.left=txx+'px'; td.style.top=tyy+'px'; td.style.width=(cs*1.26)+'px'; td.style.height=(cs*1.26)+'px';
+    mk.appendChild(td);
+  }
+  // 기물 — 아이보리 상아/나무 팔각말
+  let pi=0;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const p=bd[r][c]; if(!p) continue;
+    const [x,y]=xy(r,c);
+    const el=document.createElement('div');
+    el.className='piece'+(state.sel&&state.sel[0]===r&&state.sel[1]===c?' sel':'');
+    const size=Math.round(cs*(PIECE_K[p.t]||0.95));
+    el.style.left=x+'px'; el.style.top=y+'px'; el.style.width=size+'px'; el.style.height=Math.round(size*1.12)+'px';
+    el.innerHTML=pieceSVG(p,size,'p'+(pi++));
+    pk.appendChild(el);
+  }
+  // 마지막 수 이동 경로 — 어두운 외곽선을 깐 반투명 금빛 곡선 화살표 (기물 위)
+  if(lm&&!lm.pass){
+    const [fx,fy]=xy(lm.f[0],lm.f[1]);
+    const [txx,tyy]=xy(lm.to[0],lm.to[1]);
+    const d=arrowPath(fx,fy,txx,tyy);
+    hs.innerHTML='<path d="'+d+'" fill="none" stroke="#3A2209" stroke-width="'+(cs*0.135).toFixed(1)+'" stroke-linecap="round" opacity="0.42" marker-end="url(#arrD)"/>'
+      +'<path d="'+d+'" fill="none" stroke="#FFDD96" stroke-width="'+(cs*0.075).toFixed(1)+'" stroke-linecap="round" opacity="0.92" marker-end="url(#arrG)"/>';
+  }
+  // 선택한 기물의 합법 수 힌트 — 빈 칸은 호박빛 점, 포획 칸은 진홍 고리
+  if(state.sel){
+    const [sr,sc2]=state.sel;
+    for(const [rr,cc] of genMoves(bd,sr,sc2)){
+      const nb=applyMove(bd,[sr,sc2],[rr,cc]);
+      if(isInCheck(nb,bd[sr][sc2].s)) continue; // 자살수 제외
+      const [x,y]=xy(rr,cc);
+      const d=document.createElement('div');
+      d.className='hint'+(bd[rr][cc]?' cap':'');
+      d.style.left=x+'px'; d.style.top=y+'px';
+      hs.appendChild(d);
+    }
+  }
+  // 상태 표시 — 현재 차례 팔각말 아이콘 + 초(楚)/한(漢) 차례
+  const turn=state.over?null:turnAfter(state.history.slice(0,k));
+  let iconSide=0, tl='';
+  if(state.thinking){ iconSide=aiSide(); tl='<span class="tl-wait">AI가 생각 중…</span>'; }
+  else if(state.over){ iconSide=(state.over.winner!=null?state.over.winner:0); tl='대국 종료'; }
+  else{
+    const bd2=curBoard();
+    const chk=isInCheck(bd2,turn);
+    iconSide=turn;
+    tl=(turn===0?'초(楚)':'한(漢)')+' 차례'+(chk?' <b class="chk">장군!</b>':'');
+  }
+  $('turnLabel').innerHTML=tl;
+  $('turnIcon').innerHTML=pieceSVG({s:iconSide,t:'K'},26,'ic');
+  const bn=$('banner');
+  let btxt='', bcls='';
+  if(state.over){ btxt=(state.over.type==='외통'||state.over.type==='기권') ? state.over.type+'! '+CHARSIDE(state.over.winner)+' '+SNAME(state.over.winner)+' 승리' : '무승부'; bcls='show big'; }
+  else if(k<state.history.length){ btxt=k+'수째 미리보기'; bcls='show quiet'; }
+  else{
+    const bd3=curBoard();
+    if(facingKings(bd3)){ btxt='빅장! 궁이 마주 봅니다'; bcls='show'; }
+  }
+  bn.className=bcls; bn.textContent=btxt;
+  const rec=state.record||{win:0,loss:0,draw:0};
+  const rw=rec.win||0, rl=rec.loss||0, rd=rec.draw||0, rtot=rw+rl+rd;
+  $('gradeBadge').textContent=state.grade+'급';
+  $('record').textContent=rw+'승 '+rl+'패 '+rd+'무';
+  $('winrate').textContent='승률 '+(rtot?Math.round(rw/rtot*100):0)+'%';
+  // 배너(외통!·무승부·빅장!·미리보기)가 뜨면 전적·승률은 숨겨서 그 자리를 배너에 내준다
+  // (visibility:hidden은 자리를 그대로 차지해 360px 폭에서 배너가 '외통! …'로 말줄임 잘리던 원인)
+  $('record').style.display=bcls?'none':'';
+  $('winrate').style.display=bcls?'none':'';
+  // 기보 스트립
+  const lt=$('lastText');
+  if(lm){
+    lt.innerHTML='<span class="lm-side '+(lm.s===0?'cho':'han')+'">'+state.history.length+'수 · '+CHARSIDE(lm.s)+'</span><span>'+fmtMove(lm)+'</span>';
+  }else{
+    lt.innerHTML='<span class="lm-pass">'+(state.history.length?'마지막 수 없음':'새 대국 — 초(楚)부터 시작합니다')+'</span>';
+  }
+  const chips=$('chips'); chips.innerHTML='';
+  for(let i=1;i<=state.history.length;i++){
+    const m=state.history[i-1], ch=document.createElement('button');
+    ch.className='chip'+(i===k?' cur':'');
+    ch.textContent=i+'수 '+CHARSIDE(m.s)+' '+(m.pass?'쉼':CHAR[m.s][m.t]);
+    ch.onclick=()=>{ state.preview=(i===state.history.length&&state.preview===i)?null:i; state.sel=null; render(); };
+    chips.appendChild(ch);
+  }
+  const last=document.createElement('button');
+  last.className='chip latest'+(k===state.history.length?' cur':'');
+  last.textContent='최신';
+  last.onclick=()=>{ state.preview=null; state.sel=null; render(); };
+  chips.appendChild(last);
+  chips.scrollLeft=chips.scrollWidth;
+  // 버튼 상태
+  const busy=state.thinking||!!state.over||(state.preview!==null);
+  $('bUndo').disabled=busy||!state.history.length;
+  $('bPass').disabled=busy||(state.mode!=='pvp'&&turn===aiSide())||isInCheck(bd,turn??0);
+  $('bResign').disabled=state.thinking||!!state.over;
+  $('bFlip').disabled=false;
+  $('bLast').classList.toggle('on',state.showlast);
+  $('bHist').disabled=false; $('bScore').disabled=false; $('bNew').disabled=false;
+  const bs=$('bSound');
+  bs.classList.toggle('off',!state.sound);
+  bs.setAttribute('aria-pressed',state.sound?'true':'false');
+  bs.setAttribute('aria-label',state.sound?'소리 켜짐':'소리 꺼짐');
+  bs.title=state.sound?'소리 켜짐':'소리 꺼짐';
+}
+function facingKings(bd){
+  const k0=findKing(bd,0), k1=findKing(bd,1);
+  if(!k0||!k1||k0[1]!==k1[1]) return false;
+  const c=k0[1]; let n=0;
+  for(let r=Math.min(k0[0],k1[0])+1;r<Math.max(k0[0],k1[0]);r++) if(bd[r][c]) n++;
+  return n===0;
+}
+/*--- 입력 ---*/
+function tapAt(r,c){
+  if(state.thinking||state.over||state.preview!==null) return;
+  const bd=curBoard(), turn=turnAfter(state.history);
+  if(state.mode!=='pvp'&&turn===aiSide()) return;
+  if(state.sel){
+    const ok2=genMoves(bd,state.sel[0],state.sel[1]).some(([mr,mc])=>mr===r&&mc===c);
+    if(ok2){ doMove(state.sel,[r,c]); return; }
+  }
+  const p=bd[r][c];
+  if(p&&p.s===turn) state.sel=(state.sel&&state.sel[0]===r&&state.sel[1]===c)?null:[r,c];
+  else state.sel=null;
+  render();
+}
+$('board').addEventListener('click',e=>{
+  if(state.thinking||state.over||state.preview!==null) return;
+  const rect=$('board').getBoundingClientRect();
+  const x=e.clientX-rect.left, y=e.clientY-rect.top;
+  const vr=Math.round((y-pad)/cs), vc=Math.round((x-pad)/cs);
+  if(vr<0||vr>=ROWS||vc<0||vc>=COLS) return;
+  if(Math.hypot(y-(pad+vr*cs),x-(pad+vc*cs))>cs*0.48) return;
+  tapAt(...boardRC(vr,vc));
+});
+function doMove(f,t){
+  const bd=curBoard(), p=bd[f[0]][f[1]], cap=bd[t[0]][t[1]];
+  state.history.push({s:p.s,t:p.t,f:[...f],to:[...t],cap:cap?cap.t:null});
+  state.sel=null; state.preview=null;
+  Sound.move(!!cap);
+  afterMove(true);
+}
+// 대국 전적 집계 — AI 대국은 내가 둔 진영 기준, 2인 대국은 초(楚) 기준
+let _toastTimer=null;
+function showToast(msg){
+  const el=$('toast'); if(!el) return;
+  el.textContent=msg; el.classList.add('show');
+  if(_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>{ el.classList.remove('show'); },4200);
+}
+function gradeDesc(g){
+  g=clampGrade(g);
+  if(g>=15) return '입문 · 가끔 큰 실수를 하는 초보 AI (1수 탐색)';
+  if(g>=13) return '입문 · 얕은 탐색에 실수가 줄어드는 초보 AI (1수 탐색)';
+  if(g>=10) return '초급 · 상위 후보 중에서 고르는 AI (1~2수 탐색)';
+  if(g>=5) return '중급 · 2수 탐색에 전진·장군 평가를 더한 AI';
+  if(g===4) return '고급 · 3수 탐색, 중앙·궁성·기물 보호 평가 (0.5초)';
+  if(g===3) return '고급 · 반복 심화 4수 탐색, 오프닝북 (0.8초)';
+  if(g===2) return '상급 · 반복 심화 4수 탐색, 정적 탐색 (1.1초)';
+  return '최고급 · 반복 심화 5수+, 정적 탐색 (1.5초)';
+}
+function countRecord(){
+  const r=state.record||(state.record={win:0,loss:0,draw:0});
+  if(state.over&&(state.over.type==='외통'||state.over.type==='기권')){
+    const mine=(state.mode==='pvp')?0:userSide();
+    const won=state.over.winner===mine;
+    if(won) r.win=(r.win||0)+1; else r.loss=(r.loss||0)+1;
+    // 급수 변동 — AI 대국만: 이기면 1급 승급(18→17→…→1), 지면 1급 강등(18급 하한). 2인 대국은 그대로.
+    if(state.mode!=='pvp'){
+      if(won&&state.grade>GRADE_MIN){
+        state.grade=state.grade-1; LS.set('janggi_grade',state.grade);
+        showToast('축하합니다! '+state.grade+'급 승급!');
+      }else if(!won&&state.grade<GRADE_MAX){
+        state.grade=state.grade+1; LS.set('janggi_grade',state.grade);
+        showToast(state.grade+'급으로 강등되었습니다');
+      }
+    }
+  }else{
+    r.draw=(r.draw||0)+1;
+  }
+  LS.set('janggi_record',r);
+}
+function afterMove(moved){
+  const bd=curBoard(), opp=turnAfter(state.history);
+  const chk=isInCheck(bd,opp), moves=allLegalMoves(bd,opp,false);
+  const wasOver=!!state.over;
+  if(!moves.length&&chk) state.over={winner:1-opp,type:'외통'};
+  if(!wasOver&&state.over) countRecord();
+  save(); render();
+  if(moved){
+    if(state.over) Sound.end();
+    else if(chk) Sound.check();
+  }
+  if(!state.over&&state.mode!=='pvp'&&opp===aiSide()) setTimeout(aiTurn,420);
+}
+function aiTurn(){
+  if(state.over) return;
+  state.thinking=true; render();
+  setTimeout(()=>{
+    const bd=curBoard(), s=aiSide();
+    const m=findAiMove(bd,s,state.grade);
+    state.thinking=false;
+    if(!m||m.pass){
+      state.history.push({s,t:'pass',pass:true});
+      afterMove(false);
+    }else{
+      const cap=bd[m.t[0]][m.t[1]];
+      state.history.push({s,t:bd[m.f[0]][m.f[1]].t,f:[...m.f],to:[...m.t],cap:cap?cap.t:null});
+      Sound.move(!!cap);
+      afterMove(true);
+    }
+  },60);
+}
+$('bUndo').onclick=()=>{
+  if(state.thinking||!state.history.length) return;
+  state.history.pop();
+  if(state.mode!=='pvp'&&state.history.length&&turnAfter(state.history)===aiSide()) state.history.pop();
+  state.over=null; state.sel=null; state.preview=null;
+  Sound.undo();
+  save(); render();
+};
+$('bPass').onclick=()=>{
+  const bd=curBoard(), turn=turnAfter(state.history);
+  if(state.over||state.preview!==null||isInCheck(bd,turn)) return;
+  state.history.push({s:turn,t:'pass',pass:true});
+  state.sel=null; state.preview=null;
+  afterMove(false);
+};
+$('bFlip').onclick=()=>{ state.flip=!state.flip; save(); render(); };
+$('bLast').onclick=()=>{ state.showlast=!state.showlast; save(); render(); };
+$('bSound').onclick=()=>{
+  state.sound=!state.sound;
+  LS.set('janggi_sound',state.sound);
+  if(state.sound) Sound.test(); // 다시 켤 때 확인용 가벼운 "탁"
+  render();
+};
+$('lastText').onclick=()=>{
+  const n=state.history.length;
+  if(!n) return;
+  state.preview=(state.preview===n-1)?null:n-1;
+  state.sel=null; render();
+};
+/*--- 패널 ---*/
+function openPanel(html){ $('pBody').innerHTML=html; $('panel').classList.add('open'); }
+$('pClose').onclick=()=>$('panel').classList.remove('open');
+$('panel').querySelector('.veil').onclick=()=>$('panel').classList.remove('open');
+$('bHist').onclick=()=>{
+  if(!state.history.length){ openPanel('<h3>기보</h3><p class="hintp">아직 둔 수가 없습니다.</p>'); return; }
+  let rows='';
+  for(let i=0;i<state.history.length;i++){
+    const m=state.history[i];
+    rows+='<div class="mvrow'+((i+1)===(state.preview??state.history.length)?' cur':'')+'" data-i="'+(i+1)+'">'+
+      '<span class="no">'+(i+1)+'수</span><span class="mv-side '+(m.s===0?'cho':'han')+'">'+CHARSIDE(m.s)+'</span><span>'+fmtMove(m)+'</span></div>';
+  }
+  openPanel('<h3>기보</h3>'+rows+'<p class="hintp">수를 누르면 그 시점의 판을 마지막 수 표시와 함께 보여 줍니다.</p>');
+  $('pBody').querySelectorAll('.mvrow').forEach(el=>{
+    el.onclick=()=>{
+      state.preview=+el.dataset.i===state.history.length?null:+el.dataset.i;
+      state.sel=null; $('panel').classList.remove('open'); render();
+    };
+  });
+};
+$('bScore').onclick=()=>{
+  const bd=curBoard(), sc=materialScore(bd);
+  const cnt={0:{},1:{}};
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const p=bd[r][c]; if(p&&p.t!=='K') cnt[p.s][p.t]=(cnt[p.s][p.t]||0)+1;
+  }
+  const row=s=>{
+    const t=['R','C','N','E','A','P'].map(k=>'<td>'+(cnt[s][k]||0)+'</td>').join('');
+    return '<tr><th style="color:var(--'+(s===0?'cho-t':'han-t')+')">'+CHARSIDE(s)+' '+SNAME(s)+'</th>'+t+'<td><b>'+(s===0?sc.cho:sc.han)+'</b></td></tr>';
+  };
+  const lead=sc.cho>sc.han?'초(楚)':(sc.cho<sc.han?'한(漢)':'동점');
+  openPanel('<h3>점수</h3><table class="scoretab"><tr><th>기물</th><th>車13</th><th>包7</th><th>馬5</th><th>象3</th><th>士3</th><th>卒2</th><th>합계</th></tr>'+
+    row(0)+row(1)+'</table><p class="hintp">판에 남은 기물 기준(대한장기협회 점수제, 후수 漢에 덤 1.5점 포함). 현재 <b>'+lead+'</b>입니다.</p>');
+};
+/*--- 기권 ---*/
+// 기권 승자 — AI 대국은 언제나 AI 승리(내 패배), 2인 대국은 지금 차례인 쪽이 기권하므로 상대(1-turn) 승리
+function resignWinner(){
+  return state.mode==='pvp' ? 1-turnAfter(state.history) : aiSide();
+}
+function openResignDlg(){
+  if(state.over||state.thinking) return;
+  const winner=resignWinner();
+  const sub=$('resignSub');
+  if(state.mode!=='pvp'){
+    sub.textContent='AI 대국에서 기권하면 패배로 기록됩니다.';
+  }else{
+    const turn=turnAfter(state.history);
+    sub.textContent='지금은 '+SNAME(turn)+'('+CHARSIDE(turn)+') 차례입니다. 기권하면 '+CHARSIDE(winner)+' '+SNAME(winner)+' 승리로 대국이 끝납니다.';
+  }
+  $('resignDlg').classList.add('open');
+}
+function closeResignDlg(){ $('resignDlg').classList.remove('open'); }
+function resignNow(){
+  if(state.over||state.thinking) return false;
+  state.over={winner:resignWinner(),type:'기권'};
+  state.sel=null; state.preview=null;
+  countRecord();
+  save(); render();
+  Sound.end();
+  return true;
+}
+$('bResign').onclick=()=>openResignDlg();
+$('resignCancel').onclick=()=>closeResignDlg();
+$('resignDlg').querySelector('.veil').onclick=()=>closeResignDlg();
+$('resignOk').onclick=()=>{ closeResignDlg(); resignNow(); };
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('resignDlg').classList.contains('open')) closeResignDlg(); });
+/*--- 새 대국 ---*/
+let ng={mode:'ai0',grade:state.grade,setup0:state.setups[0],setup1:state.setups[1]};
+function openNewPanel(){
+  const modes=[['pvp','2인 대국 (한 기기에서 번갈아)'],['ai0','AI 대국 · 내가 楚 초'],['ai1','AI 대국 · 내가 漢 한']];
+  const setupBtns=(side)=>SETUP_NAMES.map((nm,i)=>'<button class="opt'+((side===0?ng.setup0:ng.setup1)===i?' on':'')+'" data-side="'+side+'" data-i="'+i+'">'+nm+'</button>').join('');
+  openPanel('<h3>새 대국</h3>'+
+    '<div class="optgroup"><div class="lbl">모드</div><div class="optrow">'+
+    modes.map(m=>'<button class="opt'+(ng.mode===m[0]?' on':'')+'" data-mode="'+m[0]+'">'+m[1].replace('\n',' ')+'</button>').join('')+
+    '</div></div>'+
+    '<div class="optgroup"><div class="lbl">AI 급수 (난이도)</div>'+
+    '<div class="gradebox">'+
+      '<button class="gstep" id="gDown" type="button" aria-label="더 쉽게"'+(ng.grade>=GRADE_MAX?' disabled':'')+'>◀ 쉽게</button>'+
+      '<div class="gnow"><b id="gNow">'+ng.grade+'급</b><span id="gDesc">'+gradeDesc(ng.grade)+'</span></div>'+
+      '<button class="gstep" id="gUp" type="button" aria-label="더 어렵게"'+(ng.grade<=GRADE_MIN?' disabled':'')+'>어렵게 ▶</button>'+
+    '</div>'+
+    '<p class="hintp" style="margin-top:6px">1급이 가장 강하고 18급이 가장 약합니다. AI 대국에만 적용됩니다.</p>'+
+    '</div>'+
+    '<div class="optgroup"><div class="lbl">楚 초 포진</div><div class="optrow">'+setupBtns(0)+'</div></div>'+
+    '<div class="optgroup"><div class="lbl">漢 한 포진</div><div class="optrow">'+setupBtns(1)+'</div></div>'+
+    '<button id="startBtn">새 대국 시작</button>'+
+    '<p class="hintp">포진은 마(馬)와 상(象)의 배치입니다. 초기 배치: 차–포–사–궁, 졸 5개.</p>');
+  $('pBody').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ ng.mode=b.dataset.mode; openNewPanel(); });
+  $('pBody').querySelectorAll('.opt[data-side]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.side==='0') ng.setup0=+b.dataset.i; else ng.setup1=+b.dataset.i;
+    openNewPanel();
+  });
+  $('gDown').onclick=()=>{ ng.grade=Math.min(GRADE_MAX,ng.grade+1); openNewPanel(); };
+  $('gUp').onclick=()=>{ ng.grade=Math.max(GRADE_MIN,ng.grade-1); openNewPanel(); };
+  $('startBtn').onclick=()=>{
+    state.setups=[ng.setup0,ng.setup1];
+    state.grade=clampGrade(ng.grade);
+    state.mode=ng.mode; state.history=[]; state.over=null;
+    state.sel=null; state.preview=null;
+    state.flip=state.mode==='ai1'; // 내가 한이면 한이 아래로 오도록
+    save(); $('panel').classList.remove('open'); render();
+    if(state.mode!=='pvp'&&aiSide()===0) setTimeout(aiTurn,500);
+  };
+};
+$('bNew').onclick=()=>{ ng={mode:state.mode,grade:state.grade,setup0:state.setups[0],setup1:state.setups[1]}; openNewPanel(); };
+/*--- 시작: 저장된 값이 있으면 이어 두고, 없으면 초기 대국(저장은 두기 전까지 하지 않음) ---*/
+/* 첫 터치/클릭에 오디오 잠금 해제 (미지원 환경에서는 no-op) */
+['pointerdown','touchstart','click'].forEach(ev=>{
+  window.addEventListener(ev,()=>Sound.unlock(),{passive:true,once:true});
+});
+fit();
+window.addEventListener('resize',fit);
+/*--- 테스트 훅 (동작에 영향 없음) ---*/
+window.__doMove=(f,t)=>doMove(f,t);
+window.__viewRC=(r,c)=>viewRC(r,c);
+window.__historyLen=()=>state.history.length;
+window.__aiTurn=()=>aiTurn();
+window.__state=()=>state;
+/*--- 웹앱(PWA) 어댑터: 홈 화면 설치본을 오프라인에서도 열 수 있게 서비스워커 등록 (미니앱·file:// 등에서는 조용히 건너뜀) ---*/
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener('load',()=>{ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){} });
+}
+</script>
+</body>
+</html>
